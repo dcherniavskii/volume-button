@@ -314,7 +314,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     private fun applyCustomization(view: View) {
         // FR-21: opacity
-        view.alpha = prefs.opacity.coerceIn(30, 100) / 100f
+        view.alpha = prefs.opacity.coerceIn(20, 100) / 100f
         // Button layout orientation + size (FR-20)
         val root = view as android.widget.LinearLayout
         val sizePx = buttonSizePx()
@@ -356,9 +356,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     private fun buttonSizePx(): Int {
         val baseDp = when (prefs.sizePreset) {
-            Prefs.SIZE_SMALL -> 48
-            Prefs.SIZE_LARGE -> 88
-            else -> 64
+            Prefs.SIZE_SMALL -> 40
+            Prefs.SIZE_LARGE -> 64
+            else -> 52
         }
         return (baseDp * resources.displayMetrics.density).roundToInt()
     }

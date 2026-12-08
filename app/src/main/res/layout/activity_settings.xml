@@ -126,7 +126,7 @@
                 android:text="@string/size_large" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
-        <!-- Opacity (FR-21) -->
+        <!-- Opacity (FR-21): preset values, step 20% -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -134,21 +134,49 @@
             android:text="@string/opacity_title"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-        <TextView
-            android:id="@+id/opacity_label"
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/group_opacity"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            tools:text="80%"
-            xmlns:tools="http://schemas.android.com/tools" />
+            android:layout_marginTop="8dp"
+            app:singleSelection="true"
+            app:selectionRequired="true">
 
-        <SeekBar
-            android:id="@+id/seek_opacity"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:max="70" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_op_20"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/opacity_20" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_op_40"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/opacity_40" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_op_60"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/opacity_60" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_op_80"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/opacity_80" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_op_100"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/opacity_100" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <!-- Button layout orientation -->
         <TextView

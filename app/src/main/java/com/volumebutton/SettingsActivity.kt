@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.widget.SeekBar
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -34,7 +33,7 @@ class SettingsActivity : AppCompatActivity() {
         requestNotificationPermissionOnce()
         setupStepGroup()
         setupSizeGroup()
-        setupOpacitySlider()
+        setupOpacityGroup()
         setupOrientationGroup()
         setupAutoStart()
         setupStartStop()
@@ -139,23 +138,31 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupOpacitySlider() {
-        val seek = findViewById<SeekBar>(R.id.seek_opacity)
-        val label = findViewById<TextView>(R.id.opacity_label)
-        seek.max = 70 // 30..100
-        seek.progress = prefs.opacity - 30
-        label.text = getString(R.string.opacity_value, prefs.opacity)
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                val value = progress + 30
-                label.text = getString(R.string.opacity_value, value)
-                prefs.opacity = value
-                applySettings()
+    private fun setupOpacityGroup() {
+        val group = findViewById<MaterialButtonToggleGroup>(R.id.group_opacity)
+        val nearest = listOf(20, 40, 60, 80, 100).minByOrNull {
+            kotlin.math.abs(it - prefs.opacity)
+        } ?: 100
+        group.check(
+            when (nearest) {
+                20 -> R.id.btn_op_20
+                40 -> R.id.btn_op_40
+                60 -> R.id.btn_op_60
+                80 -> R.id.btn_op_80
+                else -> R.id.btn_op_100
             }
-
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
+        )
+        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            prefs.opacity = when (checkedId) {
+                R.id.btn_op_20 -> 20
+                R.id.btn_op_40 -> 40
+                R.id.btn_op_60 -> 60
+                R.id.btn_op_80 -> 80
+                else -> 100
+            }
+            applySettings()
+        }
     }
 
     private fun setupOrientationGroup() {

@@ -19,7 +19,11 @@
     <string name="size_large">L</string>
 
     <string name="opacity_title">Прозрачность оверлея</string>
-    <string name="opacity_value">%1$d%%</string>
+    <string name="opacity_20">20%</string>
+    <string name="opacity_40">40%</string>
+    <string name="opacity_60">60%</string>
+    <string name="opacity_80">80%</string>
+    <string name="opacity_100">100%</string>
 
     <string name="layout_title">Расположение кнопок</string>
     <string name="layout_horizontal">Горизонтально</string>
