@@ -348,9 +348,13 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         // Show/hide the value text per settings
         text.visibility = if (prefs.showText) View.VISIBLE else View.GONE
-
-        val gapPx = (8 * resources.displayMetrics.density).roundToInt()
         val showText = prefs.showText
+
+        // Spacing: a couple of dp when the value text is shown,
+        // doubled+ gap when it is hidden (buttons must not stick together).
+        val density = resources.displayMetrics.density
+        val gapTextPx = (2 * density).roundToInt()
+        val gapHiddenPx = (16 * density).roundToInt()
 
         val plusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
         val minusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
@@ -363,19 +367,17 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             plusLp.gravity = Gravity.CENTER_HORIZONTAL
             minusLp.gravity = Gravity.CENTER_HORIZONTAL
             if (showText) {
-                // Spacing between buttons and the value text
-                textLp.topMargin = gapPx
-                textLp.bottomMargin = gapPx
+                textLp.topMargin = gapTextPx
+                textLp.bottomMargin = gapTextPx
             } else {
-                // Buttons would stick together — keep a gap
-                minusLp.topMargin = gapPx
+                minusLp.topMargin = gapHiddenPx
             }
         } else {
             if (showText) {
-                textLp.marginStart = gapPx
-                textLp.marginEnd = gapPx
+                textLp.marginStart = gapTextPx
+                textLp.marginEnd = gapTextPx
             } else {
-                plusLp.marginStart = gapPx
+                plusLp.marginStart = gapHiddenPx
             }
         }
 
@@ -452,22 +454,50 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     //region Volume
 
+    /**
+     * Virtual volume tracking in percent space (0..100).
+     *
+     * Stream volume is an integer index (0..max); with max=15 a "5%" step is
+     * physically 0.75 index units, so naive index math overshoots ("5% -> 6%",
+     * "1% -> 2%"). We track the exact percent value and map it to the nearest
+     * index only when applying. Resyncs from the real stream on external
+     * changes (hardware keys, system UI).
+     */
+    private var trackedStream = -1
+    private var trackedIndex = -1
+    private var trackedPercent = 0f
+
+    private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
+        if (stream != trackedStream || currentIndex != trackedIndex) {
+            trackedStream = stream
+            trackedIndex = currentIndex
+            trackedPercent = if (max > 0) currentIndex * 100f / max else 0f
+        }
+    }
+
     private fun adjustVolume(direction: Int) {
         val stream = router.resolveStream() // FR-4..FR-7
         val maxValue = audioManager.getStreamMaxVolume(stream)
-        val step = max(1, (maxValue * prefs.stepPercent / 100f).roundToInt())
         val current = audioManager.getStreamVolume(stream)
-        val target = (current + direction * step).coerceIn(0, maxValue)
-        audioManager.setStreamVolume(stream, target, 0)
+        syncIfNeeded(stream, maxValue, current)
+
+        val newPercent = (trackedPercent + direction * prefs.stepPercent).coerceIn(0f, 100f)
+        val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
+        if (targetIndex != trackedIndex) {
+            audioManager.setStreamVolume(stream, targetIndex, 0)
+            trackedIndex = targetIndex
+        }
+        trackedPercent = newPercent
         updateVolumeText()
     }
 
     private fun updateVolumeText() {
         val text = volumeText ?: return
         val stream = router.resolveStream()
-        val maxValue = max(1, audioManager.getStreamMaxVolume(stream))
-        val value = audioManager.getStreamVolume(stream)
-        text.text = getString(R.string.volume_percent, value * 100 / maxValue)
+        val maxValue = audioManager.getStreamMaxVolume(stream)
+        val current = audioManager.getStreamVolume(stream)
+        syncIfNeeded(stream, maxValue, current)
+        text.text = getString(R.string.volume_percent, trackedPercent.roundToInt())
     }
 
     //endregion
