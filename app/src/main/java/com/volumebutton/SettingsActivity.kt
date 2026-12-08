@@ -41,11 +41,13 @@ class SettingsActivity : AppCompatActivity() {
         setupAutoStart()
         setupBatterySection()
         setupEnabled()
+        updateAutostartAvailability()
     }
 
     override fun onResume() {
         super.onResume()
         setupPermissionBanner()
+        updateAutostartAvailability()
     }
 
     private fun setupBatterySection() {
@@ -98,6 +100,7 @@ class SettingsActivity : AppCompatActivity() {
                 return@setOnCheckedChangeListener
             }
             prefs.enabled = checked
+            updateAutostartAvailability()
             if (checked) {
                 OverlayService.start(this)
             } else {
@@ -261,8 +264,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun setupAutoStart() {
         val switch = findViewById<MaterialSwitch>(R.id.switch_autostart)
+        suppressAutostartListener = true
         switch.isChecked = prefs.autoStart
+        suppressAutostartListener = false
         switch.setOnCheckedChangeListener { _, checked ->
+            if (suppressAutostartListener) return@setOnCheckedChangeListener
             prefs.autoStart = checked
             if (!checked) {
                 Snackbar.make(
@@ -272,6 +278,23 @@ class SettingsActivity : AppCompatActivity() {
                 ).show()
             }
         }
+    }
+
+    private var suppressAutostartListener = false
+
+    /**
+     * Autostart is only meaningful (and only editable) while the master
+     * switch is on: with master off the autostart switch is disabled and
+     * shown off, but the saved value is preserved; turning the master back
+     * on restores the saved value on the switch.
+     */
+    private fun updateAutostartAvailability() {
+        val switch = findViewById<MaterialSwitch>(R.id.switch_autostart)
+        val masterOn = prefs.enabled
+        suppressAutostartListener = true
+        switch.isEnabled = masterOn
+        switch.isChecked = masterOn && prefs.autoStart
+        suppressAutostartListener = false
     }
 
     private fun applySettings() {

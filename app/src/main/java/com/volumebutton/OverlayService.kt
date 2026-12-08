@@ -117,6 +117,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     /** Debounce for FLAG_SHOW_UI (system slider flicker on rapid presses). */
     private var lastSystemUiAtMs = 0L
+
+    /** Set on button ACTION_DOWN: request the system slider once per press
+     *  gesture (not on every long-press repeat step). */
+    private var pendingSystemUi = false
     private val repeatRunnable = object : Runnable {
         override fun run() {
             if (repeatDirection != 0) {
@@ -264,6 +268,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
                 MotionEvent.ACTION_DOWN -> {
                     beginDrag(event)
                     repeatStarted = false
+                    pendingSystemUi = true
                     v.isPressed = true
                     pendingRepeat = Runnable {
                         repeatStarted = true
@@ -592,12 +597,14 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val newPercent = quantize(trackedPercent + direction * prefs.stepPercent)
         val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
         if (targetIndex != trackedIndex) {
-            // Debounce FLAG_SHOW_UI: rapid successive presses would otherwise
-            // make the system slider flicker (show -> hide -> show).
+            // System slider: once per press gesture (ACTION_DOWN), debounced —
+            // per-step or per-repeat FLAG_SHOW_UI makes it flicker.
+            val wantUi = pendingSystemUi && prefs.showSystemVolumeUi
+            pendingSystemUi = false
             val now = android.os.SystemClock.elapsedRealtime()
-            val wantUi = prefs.showSystemVolumeUi && now - lastSystemUiAtMs > SYSTEM_UI_DEBOUNCE_MS
-            if (wantUi) lastSystemUiAtMs = now
-            val flags = if (wantUi) AudioManager.FLAG_SHOW_UI else 0
+            val showUi = wantUi && now - lastSystemUiAtMs > SYSTEM_UI_DEBOUNCE_MS
+            if (showUi) lastSystemUiAtMs = now
+            val flags = if (showUi) AudioManager.FLAG_SHOW_UI else 0
             audioManager.setStreamVolume(stream, targetIndex, flags)
             trackedIndex = targetIndex
         }
