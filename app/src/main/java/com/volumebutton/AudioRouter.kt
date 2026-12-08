@@ -41,6 +41,13 @@ class AudioRouter(private val context: Context) {
     /** Playback-config-reported call state (FR-6 source 2). */
     private var playbackCallActive = false
 
+    /** Audio mode IN_COMMUNICATION — stable VoIP/call indicator (source 3). */
+    private var modeActive = false
+
+    /** Hysteresis: keep call state for a grace period after last voice-comm
+     *  playback (VoIP apps pause tracks during silence -> no flapping). */
+    private var playbackHoldUntil = 0L
+
     private var mediaPlaying = false
 
     @Suppress("DEPRECATION") // PhoneStateListener is the only option pre-API 31 callback API
@@ -59,10 +66,25 @@ class AudioRouter(private val context: Context) {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
             val call = configs.any { isVoiceCommunication(it) }
             val media = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
-            val changed = call != playbackCallActive || media != mediaPlaying
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (call) playbackHoldUntil = now + PLAY_CALL_GRACE_MS
+            val held = now < playbackHoldUntil || call
+            val changed = call != playbackCallActive || held != playbackHeld || media != mediaPlaying
             playbackCallActive = call
+            playbackHeld = held
             mediaPlaying = media
             if (changed) notifyStream()
+        }
+    }
+
+    /** True while a voice-communication playback session is (or was recently) active. */
+    private var playbackHeld = false
+
+    private val modeListener = AudioManager.OnModeChangedListener { mode ->
+        val active = mode == AudioManager.MODE_IN_COMMUNICATION
+        if (active != modeActive) {
+            modeActive = active
+            notifyStream()
         }
     }
 
@@ -70,6 +92,10 @@ class AudioRouter(private val context: Context) {
         audioManager.registerAudioPlaybackCallback(
             playbackCallback,
             Handler(Looper.getMainLooper())
+        )
+        audioManager.addOnModeChangedListener(
+            ContextCompat.getMainExecutor(context),
+            modeListener
         )
         if (hasPhonePermission() && telephonyManager != null) {
             telephonyManager.listen(phoneStateListener, PhoneStateListener.LISTEN_CALL_STATE)
@@ -79,6 +105,7 @@ class AudioRouter(private val context: Context) {
 
     fun stop() {
         audioManager.unregisterAudioPlaybackCallback(playbackCallback)
+        audioManager.removeOnModeChangedListener(modeListener)
         if (hasPhonePermission()) {
             telephonyManager?.listen(phoneStateListener, PhoneStateListener.LISTEN_NONE)
         }
@@ -91,7 +118,7 @@ class AudioRouter(private val context: Context) {
 
     /** FR-4: currently resolved target stream. FR-6: call wins over media. */
     fun resolveStream(): Int {
-        val inCall = callActive || playbackCallActive
+        val inCall = callActive || playbackHeld || modeActive
         return if (inCall) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
     }
 
@@ -108,6 +135,10 @@ class AudioRouter(private val context: Context) {
     private fun refreshFromCurrentState() {
         val configs = audioManager.activePlaybackConfigurations ?: emptyList()
         playbackCallActive = configs.any { isVoiceCommunication(it) }
+        playbackHeld = playbackCallActive
+        playbackHoldUntil = if (playbackCallActive)
+            android.os.SystemClock.elapsedRealtime() + PLAY_CALL_GRACE_MS else 0L
+        modeActive = audioManager.mode == AudioManager.MODE_IN_COMMUNICATION
         mediaPlaying = configs.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
         if (hasPhonePermission()) {
             val state = telephonyManager?.callState
@@ -122,12 +153,15 @@ class AudioRouter(private val context: Context) {
         android.util.Log.i(
             TAG,
             "stream changed -> ${if (stream == AudioManager.STREAM_VOICE_CALL) "VOICE_CALL" else "MUSIC"} " +
-                "(callActive=$callActive, playbackCallActive=$playbackCallActive, media=$mediaPlaying)"
+                "(callActive=$callActive, playbackHeld=$playbackHeld, modeActive=$modeActive, media=$mediaPlaying)"
         )
         listener?.onStreamChanged(stream)
     }
 
     companion object {
         private const val TAG = "VolumeButton"
+
+        /** Grace period (ms) to keep call state after last voice-comm playback. */
+        private const val PLAY_CALL_GRACE_MS = 10_000L
     }
 }
