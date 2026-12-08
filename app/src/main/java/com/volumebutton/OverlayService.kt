@@ -349,31 +349,50 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         // Show/hide the value text per settings
         text.visibility = if (prefs.showText) View.VISIBLE else View.GONE
 
-        val buttonLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx).apply {
-            if (vertical) gravity = Gravity.CENTER_HORIZONTAL
+        val gapPx = (8 * resources.displayMetrics.density).roundToInt()
+        val showText = prefs.showText
+
+        val plusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
+        val minusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
+        val textLp = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { gravity = Gravity.CENTER }
+
+        if (vertical) {
+            plusLp.gravity = Gravity.CENTER_HORIZONTAL
+            minusLp.gravity = Gravity.CENTER_HORIZONTAL
+            if (showText) {
+                // Spacing between buttons and the value text
+                textLp.topMargin = gapPx
+                textLp.bottomMargin = gapPx
+            } else {
+                // Buttons would stick together — keep a gap
+                minusLp.topMargin = gapPx
+            }
+        } else {
+            if (showText) {
+                textLp.marginStart = gapPx
+                textLp.marginEnd = gapPx
+            } else {
+                plusLp.marginStart = gapPx
+            }
         }
-        val textLp = if (vertical)
-            android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { gravity = Gravity.CENTER }
-        else
-            android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { gravity = Gravity.CENTER }
 
         root.removeAllViews()
+        plus.layoutParams = plusLp
+        minus.layoutParams = minusLp
+        text.layoutParams = textLp
         if (vertical) {
-            // Vertical: [+] on top, percent in the middle, [-] at the bottom
-            root.addView(plus, buttonLp)
-            root.addView(text, textLp)
-            root.addView(minus, buttonLp)
+            // Vertical: [+] on top, value in the middle, [-] at the bottom
+            root.addView(plus)
+            root.addView(text)
+            root.addView(minus)
         } else {
-            // Horizontal: [-] percent [+]
-            root.addView(minus, buttonLp)
-            root.addView(text, textLp)
-            root.addView(plus, buttonLp)
+            // Horizontal: [-] value [+]
+            root.addView(minus)
+            root.addView(text)
+            root.addView(plus)
         }
     }
 
