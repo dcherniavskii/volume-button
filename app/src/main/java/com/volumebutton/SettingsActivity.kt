@@ -38,6 +38,7 @@ class SettingsActivity : AppCompatActivity() {
         setupShapeGroup()
         setupShowText()
         setupAutoStart()
+        setupBatterySection()
         setupStartStop()
     }
 
@@ -45,6 +46,32 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         setupPermissionBanner()
         updateStartStopButton()
+    }
+
+    private fun setupBatterySection() {
+        val root = findViewById<View>(R.id.settings_root)
+        findViewById<Button>(R.id.btn_battery_settings).setOnClickListener {
+            // MIUI/HyperOS aggressively kills background apps; ask for a
+            // battery optimization exemption so the overlay survives doze.
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            try {
+                startActivity(intent)
+            } catch (e: Exception) {
+                Snackbar.make(root, R.string.battery_request_failed, Snackbar.LENGTH_LONG).show()
+            }
+        }
+        findViewById<Button>(R.id.btn_app_settings).setOnClickListener {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+            )
+            Snackbar.make(root, R.string.miui_autostart_hint, Snackbar.LENGTH_LONG).show()
+        }
     }
 
     private fun setupStartStop() {

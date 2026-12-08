@@ -166,6 +166,13 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            else -> {
+                // Self-heal: MIUI/HyperOS may kill or freeze the process while
+                // the device is locked, leaving no overlay window. Rebuild it
+                // whenever the service is (re)started without a window.
+                val v = overlayView
+                if (v == null || !v.isAttachedToWindow) buildOverlay()
+            }
         }
         return START_STICKY
     }
@@ -206,6 +213,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             stopSelf()
             return
         }
+        // Guarantee a single overlay window: MIUI/HyperOS may leave a stale
+        // window behind when the process is frozen/killed and restarted,
+        // and removeViewImmediate() can silently fail in that state.
+        removeOverlay()
         dragThresholdPx = (DRAG_THRESHOLD_DP * resources.displayMetrics.density).toInt()
         val view = LayoutInflater.from(this).inflate(R.layout.overlay_volume, null)
         overlayView = view

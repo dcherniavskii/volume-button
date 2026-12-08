@@ -42,6 +42,13 @@
     <string name="autostart_switch">Enabled</string>
     <string name="autostart_disabled_hint">The overlay will not start automatically after reboot.</string>
 
+    <string name="battery_title">Battery &amp; autostart</string>
+    <string name="battery_description">System battery savers may kill the overlay after the device is locked for a long time. Disable battery optimization for this app, and on Xiaomi devices also enable \"Autostart\" in the app settings.</string>
+    <string name="battery_request">Disable battery optimization</string>
+    <string name="battery_app_settings">Open app settings</string>
+    <string name="battery_request_failed">Battery optimization request is not available on this device.</string>
+    <string name="miui_autostart_hint">In the opened system settings, enable \"Autostart\" and set battery mode to \"No restrictions\".</string>
+
     <string name="start_overlay">Start overlay</string>
     <string name="stop_overlay">Stop overlay</string>
 

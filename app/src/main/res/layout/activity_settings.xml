@@ -284,6 +284,36 @@
             android:layout_marginTop="8dp"
             android:text="@string/autostart_switch" />
 
+        <!-- Battery & autostart (MIUI/HyperOS resilience) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/battery_title"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/battery_description"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_battery_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/battery_request" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_app_settings"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/battery_app_settings" />
+
         <!-- Start/stop button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_start_stop"
