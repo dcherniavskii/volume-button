@@ -2,7 +2,7 @@
 <resources>
     <!-- Light theme: dark solid buttons with white icons; bright stroke for outlines -->
     <color name="overlay_surface">#E6202020</color>
-    <color name="overlay_button">#E6212121</color>
+    <color name="overlay_button">#E62E2E2E</color>
     <color name="overlay_button_stroke">#CCFFFFFF</color>
     <color name="overlay_ripple">#4DFFFFFF</color>
     <color name="on_overlay">#FFFFFFFF</color>

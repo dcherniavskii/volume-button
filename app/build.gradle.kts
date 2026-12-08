@@ -11,8 +11,8 @@ android {
         applicationId = "com.volumebutton"
         minSdk = 29
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.4.1"
+        versionCode = 14
+        versionName = "1.4.2"
     }
 
     buildTypes {
