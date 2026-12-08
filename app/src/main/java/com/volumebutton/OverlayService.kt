@@ -496,9 +496,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var trackedPercent = 0f
 
     /**
-     * Snap a raw percent to the nearest multiple of the configured step,
-     * so displayed values are always 0, step, 2*step, ... (e.g. multiples
-     * of 5 when step = 5%).
+     * Snap a raw percent to the nearest multiple of the configured step.
+     * Applied ONLY to changes made through the app's buttons — external
+     * changes (hardware keys, system slider) are displayed as-is.
      */
     private fun quantize(percent: Float): Float {
         val step = prefs.stepPercent.coerceAtLeast(1)
@@ -510,8 +510,8 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         if (stream != trackedStream || currentIndex != trackedIndex) {
             trackedStream = stream
             trackedIndex = currentIndex
-            val raw = if (max > 0) currentIndex * 100f / max else 0f
-            trackedPercent = quantize(raw)
+            // No quantization here: show the real system value unchanged.
+            trackedPercent = if (max > 0) currentIndex * 100f / max else 0f
         }
     }
 
