@@ -37,9 +37,9 @@ class Prefs(context: Context) {
         get() = sp.getInt("size_preset", SIZE_MEDIUM)
         set(value) = sp.edit().putInt("size_preset", value).apply()
 
-    /** FR-21: overlay opacity, 30..100 percent (default 80). */
+    /** FR-21: overlay opacity, 30..100 percent (default 100 for maximum legibility). */
     var opacity: Int
-        get() = sp.getInt("opacity", 80)
+        get() = sp.getInt("opacity", 100)
         set(value) = sp.edit().putInt("opacity", value).apply()
 
     /** Button layout orientation: horizontal row or vertical column. */

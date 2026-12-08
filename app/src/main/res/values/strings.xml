@@ -36,7 +36,7 @@
     <!-- Overlay -->
     <string name="volume_up">Volume up</string>
     <string name="volume_down">Volume down</string>
-    <string name="volume_percent">%1$d%%</string>
+    <string name="volume_percent">%1$d</string>
     <string name="handle_description">Volume controls</string>
     <string name="collapse_description">Collapse</string>
     <string name="stream_icon_description">Active audio stream</string>

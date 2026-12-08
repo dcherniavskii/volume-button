@@ -4,6 +4,9 @@
     <item>
         <shape android:shape="oval">
             <solid android:color="@color/overlay_button" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/overlay_button_stroke" />
         </shape>
     </item>
 </ripple>

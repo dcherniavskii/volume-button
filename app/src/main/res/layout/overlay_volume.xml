@@ -27,13 +27,13 @@
         android:minWidth="56dp"
         android:paddingHorizontal="10dp"
         android:textColor="@color/on_overlay"
-        android:textSize="16sp"
+        android:textSize="20sp"
         android:textStyle="bold"
-        android:shadowColor="#B0000000"
+        android:shadowColor="@color/overlay_text_shadow"
         android:shadowDx="0"
-        android:shadowDy="2"
-        android:shadowRadius="4"
-        tools:text="50%"
+        android:shadowDy="0"
+        android:shadowRadius="8"
+        tools:text="50"
         xmlns:tools="http://schemas.android.com/tools" />
 
     <ImageButton

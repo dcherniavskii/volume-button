@@ -36,7 +36,7 @@
     <!-- Overlay -->
     <string name="volume_up">Громче</string>
     <string name="volume_down">Тише</string>
-    <string name="volume_percent">%1$d%%</string>
+    <string name="volume_percent">%1$d</string>
     <string name="handle_description">Кнопки громкости</string>
     <string name="collapse_description">Свернуть</string>
     <string name="stream_icon_description">Активный аудиопоток</string>
