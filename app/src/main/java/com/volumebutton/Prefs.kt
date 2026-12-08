@@ -80,9 +80,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("show_text", true)
         set(value) = sp.edit().putBoolean("show_text", value).apply()
 
-    /** FR-13/FR-14: autostart after reboot (default on). */
+    /** FR-13/FR-14: autostart after reboot (default off per request). */
     var autoStart: Boolean
-        get() = sp.getBoolean("auto_start", true)
+        get() = sp.getBoolean("auto_start", false)
         set(value) = sp.edit().putBoolean("auto_start", value).apply()
 
     /** FR-11: remember collapsed/expanded state. */
