@@ -30,7 +30,7 @@ class SettingsActivity : AppCompatActivity() {
         prefs = Prefs(this)
 
         setupPermissionBanner()
-        requestNotificationPermissionOnce()
+        requestRuntimePermissionsOnce()
         setupStepGroup()
         setupSizeGroup()
         setupOpacityGroup()
@@ -115,14 +115,22 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** Request POST_NOTIFICATIONS once, only if not granted (API 33+). */
-    private fun requestNotificationPermissionOnce() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+    /** Request dangerous runtime permissions once: notifications (API 33+)
+     *  and phone state (needed for cellular call detection, FR-4/FR-6). */
+    private fun requestRuntimePermissionsOnce() {
+        val wanted = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this, Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) wanted += Manifest.permission.POST_NOTIFICATIONS
+        }
+        if (ContextCompat.checkSelfPermission(
+                this, Manifest.permission.READ_PHONE_STATE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) wanted += Manifest.permission.READ_PHONE_STATE
+        if (wanted.isNotEmpty()) {
+            requestPermissions(wanted.toTypedArray(), 100)
         }
     }
 

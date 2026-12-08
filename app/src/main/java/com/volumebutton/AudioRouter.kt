@@ -118,6 +118,16 @@ class AudioRouter(private val context: Context) {
     }
 
     private fun notifyStream() {
-        listener?.onStreamChanged(resolveStream())
+        val stream = resolveStream()
+        android.util.Log.i(
+            TAG,
+            "stream changed -> ${if (stream == AudioManager.STREAM_VOICE_CALL) "VOICE_CALL" else "MUSIC"} " +
+                "(callActive=$callActive, playbackCallActive=$playbackCallActive, media=$mediaPlaying)"
+        )
+        listener?.onStreamChanged(stream)
+    }
+
+    companion object {
+        private const val TAG = "VolumeButton"
     }
 }
