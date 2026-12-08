@@ -22,8 +22,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
-import android.widget.ImageView
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.app.ServiceCompat
 import kotlin.math.abs
@@ -31,10 +29,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Persistent overlay with volume +/- buttons (FR-1..FR-12, FR-19..FR-22).
+ * Persistent overlay with volume +/- buttons and a percent label between them.
  *
- * Started as a foreground service; auto-restarted on boot via [BootReceiver].
- * Applies settings changes on [ACTION_APPLY].
+ * FR-1..FR-3: buttons with long-press repeat.
+ * FR-4..FR-7: stream routing via [AudioRouter].
+ * FR-19: the percent label acts as a drag handle; position is persisted.
+ * FR-20/FR-21: size and opacity customization.
  */
 class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
@@ -45,31 +45,32 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val NOTIFICATION_ID = 1
         private const val REPEAT_INTERVAL_MS = 100L // FR-3
         private const val LONG_PRESS_DELAY_MS = 400L
-        private const val INDICATOR_HIDE_MS = 1500L // FR-12
         private const val DRAG_THRESHOLD_DP = 8
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
-            val intent = Intent(context, OverlayService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            sendIntent(context, Intent(context, OverlayService::class.java))
         }
 
         fun apply(context: Context) {
-            sendAction(context, ACTION_APPLY)
+            sendIntent(
+                context,
+                Intent(context, OverlayService::class.java).apply {
+                    action = ACTION_APPLY
+                }
+            )
         }
 
         fun stop(context: Context) {
-            sendAction(context, ACTION_STOP)
+            sendIntent(
+                context,
+                Intent(context, OverlayService::class.java).apply {
+                    action = ACTION_STOP
+                }
+            )
         }
 
-        private fun sendAction(context: Context, action: String) {
-            val intent = Intent(context, OverlayService::class.java).apply {
-                this.action = action
-            }
+        private fun sendIntent(context: Context, intent: Intent) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
@@ -91,16 +92,13 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     }
 
     private var overlayView: View? = null
-    private var handleButton: ImageButton? = null
-    private var expandedPanel: View? = null
     private var btnPlus: ImageButton? = null
     private var btnMinus: ImageButton? = null
-    private var streamIcon: ImageView? = null
     private var volumeText: TextView? = null
-    private var volumeBar: ProgressBar? = null
 
     private var repeatDirection = 0
     private var pendingRepeat: Runnable? = null
+    private var repeatStarted = false
     private val repeatRunnable = object : Runnable {
         override fun run() {
             if (repeatDirection != 0) {
@@ -110,14 +108,13 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         }
     }
 
-    private val hideIndicatorRunnable = Runnable { updateIndicatorVisibility(false) }
-
     // Drag state (FR-19)
     private var dragStartX = 0f
     private var dragStartY = 0f
     private var dragOriginX = 0
     private var dragOriginY = 0
     private var isDragging = false
+    private var dragThresholdPx = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -183,54 +180,80 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             stopSelf()
             return
         }
+        dragThresholdPx = (DRAG_THRESHOLD_DP * resources.displayMetrics.density).toInt()
         val view = LayoutInflater.from(this).inflate(R.layout.overlay_volume, null)
         overlayView = view
 
-        handleButton = view.findViewById(R.id.btn_handle)
-        expandedPanel = view.findViewById(R.id.panel_expanded)
         btnPlus = view.findViewById(R.id.btn_plus)
         btnMinus = view.findViewById(R.id.btn_minus)
-        streamIcon = view.findViewById(R.id.icon_stream)
         volumeText = view.findViewById(R.id.text_volume)
-        volumeBar = view.findViewById(R.id.bar_volume)
-
-        view.findViewById<View>(R.id.btn_collapse).setOnClickListener {
-            prefs.collapsed = true
-            applyCollapsedState()
-        }
 
         setupVolumeButton(btnMinus!!, -1)
         setupVolumeButton(btnPlus!!, 1)
-        setupHandleDrag(view.findViewById(R.id.btn_handle))
+        setupLabelDrag(volumeText!!)
 
         applyCustomization(view)
-        applyCollapsedState()
-        updateIndicatorVisibility(false)
-        updateStreamIcon(router.resolveStream())
+        updateVolumeText()
 
-        windowManager.addView(view, buildLayoutParams(view))
+        windowManager.addView(view, buildLayoutParams())
     }
 
+    /**
+     * Tap = one volume step (on release); long press = repeat; drag = move overlay.
+     * This keeps buttons repositionable (FR-19) without accidental volume steps.
+     */
     private fun setupVolumeButton(button: ImageButton, direction: Int) {
         button.setOnTouchListener { v, event ->
+            val lp = overlayView?.layoutParams as? WindowManager.LayoutParams
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    v.isPressed = true
-                    adjustVolume(direction) // FR-2: immediate step
-                    // FR-3: start repeating only if the button stays pressed.
-                    pendingRepeat = Runnable {
-                        repeatDirection = direction
-                        handler.postDelayed(repeatRunnable, REPEAT_INTERVAL_MS)
+                dragStartX = event.rawX
+                dragStartY = event.rawY
+                dragOriginX = lp?.x ?: 0
+                dragOriginY = lp?.y ?: 0
+                isDragging = false
+                repeatStarted = false
+                v.isPressed = true
+                pendingRepeat = Runnable {
+                    repeatStarted = true
+                    repeatDirection = direction
+                    handler.postDelayed(repeatRunnable, REPEAT_INTERVAL_MS)
+                }
+                v.postDelayed(pendingRepeat!!, LONG_PRESS_DELAY_MS)
+                true
+            }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!isDragging && draggedBeyondThreshold(event)) {
+                        isDragging = true
+                        v.isPressed = false
+                        pendingRepeat?.let { v.removeCallbacks(it) }
+                        pendingRepeat = null
+                        handler.removeCallbacks(repeatRunnable)
+                        repeatDirection = 0
                     }
-                    v.postDelayed(pendingRepeat!!, LONG_PRESS_DELAY_MS)
+                    if (isDragging && lp != null) {
+                        lp.x = clampX(dragOriginX + (event.rawX - dragStartX).roundToInt())
+                        lp.y = clampY(dragOriginY + (event.rawY - dragStartY).roundToInt())
+                        overlayView?.layoutParams = lp
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
                     pendingRepeat?.let { v.removeCallbacks(it) }
                     pendingRepeat = null
+                    val wasRepeat = repeatStarted
                     handler.removeCallbacks(repeatRunnable)
                     repeatDirection = 0
+                    if (isDragging) {
+                        if (lp != null) {
+                            prefs.posX = lp.x // FR-19: persist position
+                            prefs.posY = lp.y
+                        }
+                    } else if (!wasRepeat && event.action == MotionEvent.ACTION_UP) {
+                        adjustVolume(direction) // tap = one step
+                    }
+                    isDragging = false
                     true
                 }
                 else -> false
@@ -238,10 +261,17 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         }
     }
 
-    private fun setupHandleDrag(handle: View) {
-        val threshold = (DRAG_THRESHOLD_DP * resources.displayMetrics.density).toInt()
-        handle.setOnTouchListener { _, event ->
-            val lp = overlayView?.layoutParams as? WindowManager.LayoutParams ?: return@setOnTouchListener false
+    private fun draggedBeyondThreshold(event: MotionEvent): Boolean {
+        val dx = abs(event.rawX - dragStartX)
+        val dy = abs(event.rawY - dragStartY)
+        return dx > dragThresholdPx || dy > dragThresholdPx
+    }
+
+    /** FR-19: the percent label is also a drag handle. */
+    private fun setupLabelDrag(label: TextView) {
+        label.setOnTouchListener { _, event ->
+            val lp = overlayView?.layoutParams as? WindowManager.LayoutParams
+                ?: return@setOnTouchListener false
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     dragStartX = event.rawX
@@ -252,31 +282,19 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - dragStartX
-                    val dy = event.rawY - dragStartY
-                    if (!isDragging && (abs(dx) > threshold || abs(dy) > threshold)) {
-                        isDragging = true
-                    }
+                    if (!isDragging && draggedBeyondThreshold(event)) isDragging = true
                     if (isDragging) {
-                        lp.x = clampX(dragOriginX + dx.roundToInt())
-                        lp.y = clampY(dragOriginY + dy.roundToInt())
+                        lp.x = clampX(dragOriginX + (event.rawX - dragStartX).roundToInt())
+                        lp.y = clampY(dragOriginY + (event.rawY - dragStartY).roundToInt())
                         overlayView?.layoutParams = lp
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (isDragging) {
-                        prefs.posX = lp.x // FR-19: persist position
+                        prefs.posX = lp.x
                         prefs.posY = lp.y
-                    } else {
-                        // Tap toggles expanded/collapsed (FR-11).
-                        prefs.collapsed = !prefs.collapsed
-                        applyCollapsedState()
                     }
-                    isDragging = false
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
                     isDragging = false
                     true
                 }
@@ -288,10 +306,41 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private fun applyCustomization(view: View) {
         // FR-21: opacity
         view.alpha = prefs.opacity.coerceIn(30, 100) / 100f
-        // FR-20: button size
+        // Button layout orientation + size (FR-20)
+        val root = view as android.widget.LinearLayout
         val sizePx = buttonSizePx()
-        btnPlus?.layoutParams = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
-        btnMinus?.layoutParams = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
+        val vertical = prefs.orientation == Prefs.ORIENTATION_VERTICAL
+        root.orientation =
+            if (vertical) android.widget.LinearLayout.VERTICAL
+            else android.widget.LinearLayout.HORIZONTAL
+
+        val plus = btnPlus ?: return
+        val minus = btnMinus ?: return
+        val text = volumeText ?: return
+        val buttonLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
+        val textLp = if (vertical)
+            android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.CENTER }
+        else
+            android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.CENTER_VERTICAL }
+
+        root.removeAllViews()
+        if (vertical) {
+            // Vertical: [+] on top, percent in the middle, [-] at the bottom
+            root.addView(plus, buttonLp)
+            root.addView(text, textLp)
+            root.addView(minus, buttonLp)
+        } else {
+            // Horizontal: [-] percent [+]
+            root.addView(minus, buttonLp)
+            root.addView(text, textLp)
+            root.addView(plus, buttonLp)
+        }
     }
 
     private fun buttonSizePx(): Int {
@@ -303,13 +352,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         return (baseDp * resources.displayMetrics.density).roundToInt()
     }
 
-    private fun applyCollapsedState() {
-        val collapsed = prefs.collapsed
-        handleButton?.visibility = if (collapsed) View.VISIBLE else View.GONE
-        expandedPanel?.visibility = if (collapsed) View.GONE else View.VISIBLE
-    }
-
-    private fun buildLayoutParams(view: View): WindowManager.LayoutParams {
+    private fun buildLayoutParams(): WindowManager.LayoutParams {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else
@@ -328,26 +371,13 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
         val metrics = resources.displayMetrics
         if (prefs.posX != Prefs.POS_UNSET && prefs.posY != Prefs.POS_UNSET) {
-            lp.x = prefs.posX.coerceIn(0, max(0, metrics.widthPixels - view.width))
-            lp.y = prefs.posY.coerceIn(0, max(0, metrics.heightPixels - view.height))
+            lp.x = prefs.posX.coerceIn(0, max(0, metrics.widthPixels))
+            lp.y = prefs.posY.coerceIn(0, max(0, metrics.heightPixels))
         } else {
-            // FR-22: default zone placement
-            when (prefs.zone) {
-                Prefs.ZONE_LEFT -> {
-                    lp.x = 0
-                    lp.y = metrics.heightPixels / 3
-                }
-                Prefs.ZONE_BOTTOM -> {
-                    lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    lp.x = 0
-                    lp.y = metrics.heightPixels / 8
-                }
-                else -> {
-                    lp.gravity = Gravity.TOP or Gravity.END
-                    lp.x = 0
-                    lp.y = metrics.heightPixels / 3
-                }
-            }
+            // Default placement: right edge, upper third
+            lp.gravity = Gravity.TOP or Gravity.END
+            lp.x = 0
+            lp.y = metrics.heightPixels / 3
         }
         return lp
     }
@@ -375,34 +405,15 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val current = audioManager.getStreamVolume(stream)
         val target = (current + direction * step).coerceIn(0, maxValue)
         audioManager.setStreamVolume(stream, target, 0)
-        updateIndicatorVisibility(true)
-        handler.removeCallbacks(hideIndicatorRunnable)
-        handler.postDelayed(hideIndicatorRunnable, INDICATOR_HIDE_MS)
+        updateVolumeText()
     }
 
-    private fun updateIndicatorVisibility(visible: Boolean) {
-        if (!::router.isInitialized) return
+    private fun updateVolumeText() {
+        val text = volumeText ?: return
         val stream = router.resolveStream()
         val maxValue = max(1, audioManager.getStreamMaxVolume(stream))
         val value = audioManager.getStreamVolume(stream)
-        streamIcon?.setImageResource(
-            if (stream == AudioManager.STREAM_VOICE_CALL) R.drawable.ic_call else R.drawable.ic_music_note
-        )
-        volumeBar?.let {
-            it.max = maxValue
-            it.progress = value
-            it.visibility = if (visible) View.VISIBLE else View.GONE
-        }
-        volumeText?.let {
-            it.text = getString(R.string.volume_percent, value * 100 / maxValue)
-            it.visibility = if (visible) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun updateStreamIcon(stream: Int) {
-        streamIcon?.setImageResource(
-            if (stream == AudioManager.STREAM_VOICE_CALL) R.drawable.ic_call else R.drawable.ic_music_note
-        )
+        text.text = getString(R.string.volume_percent, value * 100 / maxValue)
     }
 
     //endregion
@@ -411,10 +422,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     override fun onStreamChanged(streamType: Int) {
         // FR-7: switch target stream automatically on context change.
-        updateStreamIcon(streamType)
-        updateIndicatorVisibility(
-            volumeBar?.visibility == View.VISIBLE
-        )
+        updateVolumeText()
     }
 
     //endregion

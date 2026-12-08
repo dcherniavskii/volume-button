@@ -2,6 +2,7 @@ package com.volumebutton
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.button.MaterialButtonToggleGroup
 import android.widget.Button
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 
 /**
  * FR-18..FR-22: minimal customization settings.
@@ -29,10 +31,11 @@ class SettingsActivity : AppCompatActivity() {
         prefs = Prefs(this)
 
         setupPermissionBanner()
+        requestNotificationPermissionOnce()
         setupStepGroup()
         setupSizeGroup()
         setupOpacitySlider()
-        setupZoneGroup()
+        setupOrientationGroup()
         setupAutoStart()
         setupStartStop()
     }
@@ -82,7 +85,15 @@ class SettingsActivity : AppCompatActivity() {
                 )
             )
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    }
+
+    /** Request POST_NOTIFICATIONS once, only if not granted (API 33+). */
+    private fun requestNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
         }
     }
@@ -147,24 +158,16 @@ class SettingsActivity : AppCompatActivity() {
         })
     }
 
-    private fun setupZoneGroup() {
-        val group = findViewById<MaterialButtonToggleGroup>(R.id.group_zone)
+    private fun setupOrientationGroup() {
+        val group = findViewById<MaterialButtonToggleGroup>(R.id.group_layout)
         group.check(
-            when (prefs.zone) {
-                Prefs.ZONE_LEFT -> R.id.btn_zone_left
-                Prefs.ZONE_BOTTOM -> R.id.btn_zone_bottom
-                else -> R.id.btn_zone_right
-            }
+            if (prefs.orientation == Prefs.ORIENTATION_VERTICAL) R.id.btn_layout_v
+            else R.id.btn_layout_h
         )
         group.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
-            prefs.zone = when (checkedId) {
-                R.id.btn_zone_left -> Prefs.ZONE_LEFT
-                R.id.btn_zone_bottom -> Prefs.ZONE_BOTTOM
-                else -> Prefs.ZONE_RIGHT
-            }
-            // Zone change resets a custom dragged position.
-            prefs.clearPosition()
+            prefs.orientation = if (checkedId == R.id.btn_layout_v)
+                Prefs.ORIENTATION_VERTICAL else Prefs.ORIENTATION_HORIZONTAL
             applySettings()
         }
     }

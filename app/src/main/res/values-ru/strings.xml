@@ -21,10 +21,9 @@
     <string name="opacity_title">Прозрачность оверлея</string>
     <string name="opacity_value">%1$d%%</string>
 
-    <string name="zone_title">Положение по умолчанию</string>
-    <string name="zone_left">Слева</string>
-    <string name="zone_right">Справа</string>
-    <string name="zone_bottom">Снизу</string>
+    <string name="layout_title">Расположение кнопок</string>
+    <string name="layout_horizontal">Горизонтально</string>
+    <string name="layout_vertical">Вертикально</string>
 
     <string name="autostart_title">Запуск после перезагрузки</string>
     <string name="autostart_description">Автоматически восстанавливать оверлей с кнопками громкости после перезагрузки устройства.</string>

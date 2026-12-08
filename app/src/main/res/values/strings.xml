@@ -21,10 +21,9 @@
     <string name="opacity_title">Overlay opacity</string>
     <string name="opacity_value">%1$d%%</string>
 
-    <string name="zone_title">Default position</string>
-    <string name="zone_left">Left</string>
-    <string name="zone_right">Right</string>
-    <string name="zone_bottom">Bottom</string>
+    <string name="layout_title">Button layout</string>
+    <string name="layout_horizontal">Horizontal</string>
+    <string name="layout_vertical">Vertical</string>
 
     <string name="autostart_title">Start after reboot</string>
     <string name="autostart_description">Automatically restore the volume overlay after the device restarts.</string>

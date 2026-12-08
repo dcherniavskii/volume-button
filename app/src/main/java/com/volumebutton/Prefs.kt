@@ -18,9 +18,8 @@ class Prefs(context: Context) {
         const val SIZE_MEDIUM = 1
         const val SIZE_LARGE = 2
 
-        const val ZONE_LEFT = 0
-        const val ZONE_RIGHT = 1
-        const val ZONE_BOTTOM = 2
+        const val ORIENTATION_HORIZONTAL = 0
+        const val ORIENTATION_VERTICAL = 1
 
         const val POS_UNSET = Int.MIN_VALUE
     }
@@ -43,10 +42,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("opacity", 80)
         set(value) = sp.edit().putInt("opacity", value).apply()
 
-    /** FR-22: preferred placement zone. */
-    var zone: Int
-        get() = sp.getInt("zone", ZONE_RIGHT)
-        set(value) = sp.edit().putInt("zone", value).apply()
+    /** Button layout orientation: horizontal row or vertical column. */
+    var orientation: Int
+        get() = sp.getInt("orientation", ORIENTATION_HORIZONTAL)
+        set(value) = sp.edit().putInt("orientation", value).apply()
 
     /** FR-19: saved custom position (absolute px). POS_UNSET when not dragged yet. */
     var posX: Int

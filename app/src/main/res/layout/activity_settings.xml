@@ -150,16 +150,16 @@
             android:layout_marginTop="4dp"
             android:max="70" />
 
-        <!-- Placement zone (FR-22) -->
+        <!-- Button layout orientation -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="@string/zone_title"
+            android:text="@string/layout_title"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/group_zone"
+            android:id="@+id/group_layout"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -167,25 +167,18 @@
             app:selectionRequired="true">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_zone_left"
+                android:id="@+id/btn_layout_h"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/zone_left" />
+                android:text="@string/layout_horizontal" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_zone_right"
+                android:id="@+id/btn_layout_v"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/zone_right" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_zone_bottom"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/zone_bottom" />
+                android:text="@string/layout_vertical" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <!-- Autostart (FR-13/FR-14) -->
