@@ -42,6 +42,14 @@
     <string name="autostart_switch">Enabled</string>
     <string name="autostart_disabled_hint">The overlay will not start automatically after reboot.</string>
 
+    <string name="sysvol_title">System volume slider</string>
+    <string name="sysvol_description">Show the system volume slider when the volume changes via the buttons.</string>
+    <string name="sysvol_switch">Enabled</string>
+
+    <string name="enabled_title">Enabled</string>
+    <string name="enabled_description">Show the on-screen volume control buttons.</string>
+    <string name="enabled_switch">Enabled</string>
+
     <string name="battery_title">Battery &amp; autostart</string>
     <string name="battery_description">System battery savers may kill the overlay after the device is locked for a long time. Disable battery optimization for this app, and on Xiaomi devices also enable \"Autostart\" in the app settings.</string>
     <string name="battery_request">Disable battery optimization</string>

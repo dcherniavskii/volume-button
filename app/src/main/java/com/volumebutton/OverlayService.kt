@@ -54,6 +54,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         }
 
         fun apply(context: Context) {
+            // Never start the service from a settings change — only rebuild
+            // an already-running overlay.
+            if (!isRunning) return
             sendIntent(
                 context,
                 Intent(context, OverlayService::class.java).apply {
@@ -243,7 +246,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         applyCustomization(view)
         updateVolumeText()
 
-        windowManager.addView(view, buildLayoutParams())
+        windowManager.addView(view, buildLayoutParams(view))
         isOverlayVisible = true
     }
 
@@ -492,7 +495,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         )
     }
 
-    private fun buildLayoutParams(): WindowManager.LayoutParams {
+    private fun buildLayoutParams(view: View): WindowManager.LayoutParams {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else
@@ -511,14 +514,18 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         lp.gravity = Gravity.TOP or Gravity.START
 
         val metrics = resources.displayMetrics
-        val marginPx = (16 * resources.displayMetrics.density).roundToInt()
         if (prefs.posX != Prefs.POS_UNSET && prefs.posY != Prefs.POS_UNSET) {
             lp.x = prefs.posX.coerceIn(0, max(0, metrics.widthPixels))
             lp.y = prefs.posY.coerceIn(0, max(0, metrics.heightPixels))
         } else {
-            // Default placement: right edge, upper third (absolute coords)
-            lp.x = max(marginPx, metrics.widthPixels - metrics.widthPixels / 4)
-            lp.y = metrics.heightPixels / 3
+            // Default placement: center of the screen. Measure the inflated
+            // view to center it exactly.
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            lp.x = max(0, (metrics.widthPixels - view.measuredWidth) / 2)
+            lp.y = max(0, (metrics.heightPixels - view.measuredHeight) / 2)
         }
         return lp
     }
@@ -581,7 +588,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val newPercent = quantize(trackedPercent + direction * prefs.stepPercent)
         val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
         if (targetIndex != trackedIndex) {
-            audioManager.setStreamVolume(stream, targetIndex, 0)
+            val flags = if (prefs.showSystemVolumeUi)
+                AudioManager.FLAG_SHOW_UI else 0
+            audioManager.setStreamVolume(stream, targetIndex, flags)
             trackedIndex = targetIndex
         }
         trackedPercent = newPercent

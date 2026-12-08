@@ -15,15 +15,15 @@ import android.content.Intent
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val prefs = Prefs(context)
+        // Master switch: a disabled overlay must not come back on unlock/boot.
+        if (!prefs.enabled) return
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED -> {
-                val prefs = Prefs(context)
                 if (!prefs.autoStart) return
                 OverlayService.start(context)
             }
             Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
-                val prefs = Prefs(context)
-                if (!prefs.autoStart) return
                 OverlayService.start(context)
             }
         }

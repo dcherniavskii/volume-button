@@ -37,15 +37,15 @@ class SettingsActivity : AppCompatActivity() {
         setupOrientationGroup()
         setupShapeGroup()
         setupShowText()
+        setupSysVolumeUi()
         setupAutoStart()
         setupBatterySection()
-        setupStartStop()
+        setupEnabled()
     }
 
     override fun onResume() {
         super.onResume()
         setupPermissionBanner()
-        updateStartStopButton()
     }
 
     private fun setupBatterySection() {
@@ -74,41 +74,32 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupStartStop() {
-        val button = findViewById<Button>(R.id.btn_start_stop)
-        button.setOnClickListener {
-            if (overlayActive()) {
-                OverlayService.stop(this)
-            } else {
-                if (!Settings.canDrawOverlays(this)) {
+    /** Replaces the old start/stop button: master on/off for the overlay. */
+    private fun setupEnabled() {
+        val switch = findViewById<MaterialSwitch>(R.id.switch_enabled)
+        switch.isChecked = prefs.enabled
+        switch.setOnCheckedChangeListener { _, checked ->
+            prefs.enabled = checked
+            if (checked) {
+                if (Settings.canDrawOverlays(this)) {
+                    OverlayService.start(this)
+                } else {
                     Snackbar.make(
                         findViewById(R.id.settings_root),
                         R.string.permission_needed,
                         Snackbar.LENGTH_LONG
                     ).show()
-                    return@setOnClickListener
                 }
-                OverlayService.start(this)
+            } else {
+                OverlayService.stop(this)
             }
-            button.postDelayed({ updateStartStopButton() }, 300)
         }
-    }
-
-    /** The overlay counts as "on" only when its window is actually visible. */
-    private fun overlayActive(): Boolean =
-        OverlayService.isRunning && OverlayService.isOverlayVisible
-
-    private fun updateStartStopButton() {
-        findViewById<Button>(R.id.btn_start_stop).setText(
-            if (overlayActive()) R.string.stop_overlay else R.string.start_overlay
-        )
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // Refresh the label whenever the screen returns to the app —
-        // service/window state may have changed while we were away.
-        if (hasFocus) updateStartStopButton()
+        // Refresh the permission banner whenever the screen returns to the app.
+        if (hasFocus) setupPermissionBanner()
     }
 
     private fun setupPermissionBanner() {
@@ -250,6 +241,14 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupSysVolumeUi() {
+        val switch = findViewById<MaterialSwitch>(R.id.switch_sys_volume_ui)
+        switch.isChecked = prefs.showSystemVolumeUi
+        switch.setOnCheckedChangeListener { _, checked ->
+            prefs.showSystemVolumeUi = checked
+        }
+    }
+
     private fun setupAutoStart() {
         val switch = findViewById<MaterialSwitch>(R.id.switch_autostart)
         switch.isChecked = prefs.autoStart
@@ -266,6 +265,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun applySettings() {
-        OverlayService.apply(this)
+        // Only rebuild a RUNNING overlay — changing a setting must never
+        // start the overlay while it is disabled (user-reported bug).
+        if (OverlayService.isRunning) OverlayService.apply(this)
     }
 }

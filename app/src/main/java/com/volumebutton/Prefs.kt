@@ -50,9 +50,19 @@ class Prefs(context: Context) {
         get() = sp.getInt("button_shape", SHAPE_ROUNDED)
         set(value) = sp.edit().putInt("button_shape", value).apply()
 
+    /** Show the system volume slider (FLAG_SHOW_UI) on volume changes. */
+    var showSystemVolumeUi: Boolean
+        get() = sp.getBoolean("show_system_volume_ui", false)
+        set(value) = sp.edit().putBoolean("show_system_volume_ui", value).apply()
+
+    /** Master on/off for the overlay (replaces the start/stop button). */
+    var enabled: Boolean
+        get() = sp.getBoolean("enabled", true)
+        set(value) = sp.edit().putBoolean("enabled", value).apply()
+
     /** Button layout orientation: horizontal row or vertical column. */
     var orientation: Int
-        get() = sp.getInt("orientation", ORIENTATION_HORIZONTAL)
+        get() = sp.getInt("orientation", ORIENTATION_VERTICAL)
         set(value) = sp.edit().putInt("orientation", value).apply()
 
     /** FR-19: saved custom position (absolute px). POS_UNSET when not dragged yet. */

@@ -43,6 +43,50 @@
                 android:text="@string/grant_permission" />
         </LinearLayout>
 
+        <!-- Overlay enabled (replaces the start/stop button) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/enabled_title"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/enabled_description"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_enabled"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/enabled_switch" />
+
+        <!-- Autostart after reboot (moved up, right after Enabled) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/autostart_title"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/autostart_description"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_autostart"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/autostart_switch" />
+
         <!-- Volume step (FR-18) -->
         <TextView
             android:layout_width="wrap_content"
@@ -195,18 +239,18 @@
             app:selectionRequired="true">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_shape_round"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/shape_round" />
-
-            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_shape_rounded"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/shape_rounded" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_shape_round"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/shape_round" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <!-- Button layout orientation -->
@@ -226,18 +270,18 @@
             app:selectionRequired="true">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_layout_h"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_horizontal" />
-
-            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_layout_v"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/layout_vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_layout_h"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/layout_horizontal" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <!-- Show/hide volume value text -->
@@ -262,27 +306,27 @@
             android:layout_marginTop="8dp"
             android:text="@string/show_text_switch" />
 
-        <!-- Autostart (FR-13/FR-14) -->
+        <!-- System volume slider on change (default off) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="@string/autostart_title"
+            android:text="@string/sysvol_title"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="@string/autostart_description"
+            android:text="@string/sysvol_description"
             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_autostart"
+            android:id="@+id/switch_sys_volume_ui"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/autostart_switch" />
+            android:text="@string/sysvol_switch" />
 
         <!-- Battery & autostart (MIUI/HyperOS resilience) -->
         <TextView
@@ -313,13 +357,5 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/battery_app_settings" />
-
-        <!-- Start/stop button -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_start_stop"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="@string/start_overlay" />
     </LinearLayout>
 </ScrollView>

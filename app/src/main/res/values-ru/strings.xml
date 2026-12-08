@@ -42,6 +42,14 @@
     <string name="autostart_switch">Включено</string>
     <string name="autostart_disabled_hint">Оверлей не будет запускаться автоматически после перезагрузки.</string>
 
+    <string name="sysvol_title">Системный регулятор громкости</string>
+    <string name="sysvol_description">Показывать системный ползунок громкости при изменении громкости кнопками.</string>
+    <string name="sysvol_switch">Включено</string>
+
+    <string name="enabled_title">Включено</string>
+    <string name="enabled_description">Показывать экранные кнопки регулировки громкости.</string>
+    <string name="enabled_switch">Включено</string>
+
     <string name="battery_title">Батарея и автозапуск</string>
     <string name="battery_description">Системные энергосбережения могут убивать оверлей после долгой блокировки устройства. Отключите оптимизацию батареи для этого приложения, а на устройствах Xiaomi также включите «Автозапуск» в настройках приложения.</string>
     <string name="battery_request">Отключить оптимизацию батареи</string>
