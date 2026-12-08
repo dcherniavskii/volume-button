@@ -495,11 +495,23 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var trackedIndex = -1
     private var trackedPercent = 0f
 
+    /**
+     * Snap a raw percent to the nearest multiple of the configured step,
+     * so displayed values are always 0, step, 2*step, ... (e.g. multiples
+     * of 5 when step = 5%).
+     */
+    private fun quantize(percent: Float): Float {
+        val step = prefs.stepPercent.coerceAtLeast(1)
+        val snapped = (percent / step).roundToInt() * step
+        return snapped.toFloat().coerceIn(0f, 100f)
+    }
+
     private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
         if (stream != trackedStream || currentIndex != trackedIndex) {
             trackedStream = stream
             trackedIndex = currentIndex
-            trackedPercent = if (max > 0) currentIndex * 100f / max else 0f
+            val raw = if (max > 0) currentIndex * 100f / max else 0f
+            trackedPercent = quantize(raw)
         }
     }
 
@@ -509,7 +521,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
 
-        val newPercent = (trackedPercent + direction * prefs.stepPercent).coerceIn(0f, 100f)
+        val newPercent = quantize(trackedPercent + direction * prefs.stepPercent)
         val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
         if (targetIndex != trackedIndex) {
             audioManager.setStreamVolume(stream, targetIndex, 0)
