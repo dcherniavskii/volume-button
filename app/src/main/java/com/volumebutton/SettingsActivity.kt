@@ -35,6 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         setupSizeGroup()
         setupOpacityGroup()
         setupOrientationGroup()
+        setupShapeGroup()
         setupShowText()
         setupAutoStart()
         setupStartStop()
@@ -176,6 +177,20 @@ class SettingsActivity : AppCompatActivity() {
             if (!isChecked) return@addOnButtonCheckedListener
             prefs.orientation = if (checkedId == R.id.btn_layout_v)
                 Prefs.ORIENTATION_VERTICAL else Prefs.ORIENTATION_HORIZONTAL
+            applySettings()
+        }
+    }
+
+    private fun setupShapeGroup() {
+        val group = findViewById<MaterialButtonToggleGroup>(R.id.group_shape)
+        group.check(
+            if (prefs.buttonShape == Prefs.SHAPE_ROUND) R.id.btn_shape_round
+            else R.id.btn_shape_rounded
+        )
+        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            prefs.buttonShape = if (checkedId == R.id.btn_shape_round)
+                Prefs.SHAPE_ROUND else Prefs.SHAPE_ROUNDED
             applySettings()
         }
     }

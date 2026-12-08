@@ -384,27 +384,11 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val gapTextPx = (2 * density).roundToInt()
         val gapHiddenPx = (16 * density).roundToInt()
 
-        // HyperOS-style icon background: rounded square (squircle-like),
-        // corner radius scales with the button size (~25%).
-        val bgShape = android.graphics.drawable.GradientDrawable().apply {
-            setColor(
-                androidx.core.content.ContextCompat.getColor(
-                    this@OverlayService, R.color.overlay_button
-                )
-            )
-            cornerRadius = sizePx * 0.25f
-        }
-        val bg = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(
-                androidx.core.content.ContextCompat.getColor(
-                    this@OverlayService, R.color.overlay_ripple
-                )
-            ),
-            bgShape,
-            null
-        )
-        plus.background = bg
-        minus.background = bg
+        // HyperOS-style icon background: rounded square (squircle-like) or
+        // circle, per settings. Separate drawable instances per button —
+        // sharing one RippleDrawable makes the ripple show on both buttons.
+        plus.background = makeButtonBackground(sizePx)
+        minus.background = makeButtonBackground(sizePx)
 
         val plusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
         val minusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
@@ -455,6 +439,34 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             else -> 52
         }
         return (baseDp * resources.displayMetrics.density).roundToInt()
+    }
+
+    /**
+     * Button background per shape setting: circle or HyperOS-like rounded
+     * square. Each call creates a fresh RippleDrawable — buttons must not
+     * share one instance (otherwise the ripple animates on both).
+     */
+    private fun makeButtonBackground(sizePx: Int): android.graphics.drawable.Drawable {
+        val shape = android.graphics.drawable.GradientDrawable().apply {
+            setColor(
+                androidx.core.content.ContextCompat.getColor(
+                    this@OverlayService, R.color.overlay_button
+                )
+            )
+            cornerRadius = if (prefs.buttonShape == Prefs.SHAPE_ROUND)
+                sizePx / 2f // circle
+            else
+                sizePx * 0.25f // rounded square
+        }
+        return android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(
+                androidx.core.content.ContextCompat.getColor(
+                    this@OverlayService, R.color.overlay_ripple
+                )
+            ),
+            shape,
+            null
+        )
     }
 
     private fun buildLayoutParams(): WindowManager.LayoutParams {

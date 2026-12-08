@@ -25,6 +25,10 @@
     <string name="opacity_80">80%</string>
     <string name="opacity_100">100%</string>
 
+    <string name="shape_title">Button shape</string>
+    <string name="shape_round">Round</string>
+    <string name="shape_rounded">Rounded</string>
+
     <string name="layout_title">Button layout</string>
     <string name="layout_horizontal">Horizontal</string>
     <string name="layout_vertical">Vertical</string>

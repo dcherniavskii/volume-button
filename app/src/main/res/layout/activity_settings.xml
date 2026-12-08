@@ -178,6 +178,37 @@
                 android:text="@string/opacity_100" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
+        <!-- Button shape -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/shape_title"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/group_shape"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:singleSelection="true"
+            app:selectionRequired="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_shape_round"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/shape_round" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_shape_rounded"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/shape_rounded" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
         <!-- Button layout orientation -->
         <TextView
             android:layout_width="wrap_content"

@@ -18,6 +18,9 @@ class Prefs(context: Context) {
         const val SIZE_MEDIUM = 1
         const val SIZE_LARGE = 2
 
+        const val SHAPE_ROUNDED = 0 // HyperOS-style rounded square
+        const val SHAPE_ROUND = 1   // circle
+
         const val ORIENTATION_HORIZONTAL = 0
         const val ORIENTATION_VERTICAL = 1
 
@@ -41,6 +44,11 @@ class Prefs(context: Context) {
     var opacity: Int
         get() = sp.getInt("opacity", 100)
         set(value) = sp.edit().putInt("opacity", value).apply()
+
+    /** Button shape: rounded square (HyperOS-like) or circle. */
+    var buttonShape: Int
+        get() = sp.getInt("button_shape", SHAPE_ROUNDED)
+        set(value) = sp.edit().putInt("button_shape", value).apply()
 
     /** Button layout orientation: horizontal row or vertical column. */
     var orientation: Int
