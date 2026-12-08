@@ -135,6 +135,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService() call requires startForeground() within
+        // 5 seconds — even when the service is already running (onCreate is
+        // not re-invoked). Re-asserting is idempotent.
+        startAsForeground()
         when (intent?.action) {
             ACTION_APPLY -> rebuildOverlay()
             ACTION_STOP -> {
@@ -342,6 +346,8 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             else -> 18f
         }
         text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+        // Show/hide the value text per settings
+        text.visibility = if (prefs.showText) View.VISIBLE else View.GONE
 
         val buttonLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx).apply {
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL

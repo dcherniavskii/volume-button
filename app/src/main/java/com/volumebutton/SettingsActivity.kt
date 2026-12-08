@@ -35,6 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         setupSizeGroup()
         setupOpacityGroup()
         setupOrientationGroup()
+        setupShowText()
         setupAutoStart()
         setupStartStop()
     }
@@ -175,6 +176,15 @@ class SettingsActivity : AppCompatActivity() {
             if (!isChecked) return@addOnButtonCheckedListener
             prefs.orientation = if (checkedId == R.id.btn_layout_v)
                 Prefs.ORIENTATION_VERTICAL else Prefs.ORIENTATION_HORIZONTAL
+            applySettings()
+        }
+    }
+
+    private fun setupShowText() {
+        val switch = findViewById<MaterialSwitch>(R.id.switch_show_text)
+        switch.isChecked = prefs.showText
+        switch.setOnCheckedChangeListener { _, checked ->
+            prefs.showText = checked
             applySettings()
         }
     }

@@ -29,6 +29,10 @@
     <string name="layout_horizontal">Horizontal</string>
     <string name="layout_vertical">Vertical</string>
 
+    <string name="show_text_title">Volume value</string>
+    <string name="show_text_description">Show the current volume value between the buttons.</string>
+    <string name="show_text_switch">Enabled</string>
+
     <string name="autostart_title">Start after reboot</string>
     <string name="autostart_description">Automatically restore the volume overlay after the device restarts.</string>
     <string name="autostart_switch">Enabled</string>

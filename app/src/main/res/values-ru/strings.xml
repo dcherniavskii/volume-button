@@ -29,6 +29,10 @@
     <string name="layout_horizontal">Горизонтально</string>
     <string name="layout_vertical">Вертикально</string>
 
+    <string name="show_text_title">Значение громкости</string>
+    <string name="show_text_description">Показывать текущее значение громкости между кнопками.</string>
+    <string name="show_text_switch">Включено</string>
+
     <string name="autostart_title">Запуск после перезагрузки</string>
     <string name="autostart_description">Автоматически восстанавливать оверлей с кнопками громкости после перезагрузки устройства.</string>
     <string name="autostart_switch">Включено</string>
