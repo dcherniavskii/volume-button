@@ -55,9 +55,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("show_system_volume_ui", false)
         set(value) = sp.edit().putBoolean("show_system_volume_ui", value).apply()
 
-    /** Master on/off for the overlay (replaces the start/stop button). */
+    /** Master on/off for the overlay (replaces the start/stop button).
+     *  Default OFF: the user enables it explicitly after granting permissions. */
     var enabled: Boolean
-        get() = sp.getBoolean("enabled", true)
+        get() = sp.getBoolean("enabled", false)
         set(value) = sp.edit().putBoolean("enabled", value).apply()
 
     /** Button layout orientation: horizontal row or vertical column. */

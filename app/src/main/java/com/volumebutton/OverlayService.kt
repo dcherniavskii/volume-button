@@ -47,6 +47,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
+        private const val SYSTEM_UI_DEBOUNCE_MS = 800L
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -113,6 +114,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var repeatDirection = 0
     private var pendingRepeat: Runnable? = null
     private var repeatStarted = false
+
+    /** Debounce for FLAG_SHOW_UI (system slider flicker on rapid presses). */
+    private var lastSystemUiAtMs = 0L
     private val repeatRunnable = object : Runnable {
         override fun run() {
             if (repeatDirection != 0) {
@@ -588,8 +592,12 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val newPercent = quantize(trackedPercent + direction * prefs.stepPercent)
         val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
         if (targetIndex != trackedIndex) {
-            val flags = if (prefs.showSystemVolumeUi)
-                AudioManager.FLAG_SHOW_UI else 0
+            // Debounce FLAG_SHOW_UI: rapid successive presses would otherwise
+            // make the system slider flicker (show -> hide -> show).
+            val now = android.os.SystemClock.elapsedRealtime()
+            val wantUi = prefs.showSystemVolumeUi && now - lastSystemUiAtMs > SYSTEM_UI_DEBOUNCE_MS
+            if (wantUi) lastSystemUiAtMs = now
+            val flags = if (wantUi) AudioManager.FLAG_SHOW_UI else 0
             audioManager.setStreamVolume(stream, targetIndex, flags)
             trackedIndex = targetIndex
         }

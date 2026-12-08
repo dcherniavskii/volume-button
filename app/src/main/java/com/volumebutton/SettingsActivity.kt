@@ -74,22 +74,32 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** Replaces the old start/stop button: master on/off for the overlay. */
+    /** Replaces the old start/stop button: master on/off for the overlay.
+     *  Enabling is only possible after overlay permission is granted. */
+    private var suppressEnabledListener = false
+
     private fun setupEnabled() {
         val switch = findViewById<MaterialSwitch>(R.id.switch_enabled)
+        suppressEnabledListener = true
         switch.isChecked = prefs.enabled
+        suppressEnabledListener = false
         switch.setOnCheckedChangeListener { _, checked ->
+            if (suppressEnabledListener) return@setOnCheckedChangeListener
+            if (checked && !Settings.canDrawOverlays(this)) {
+                Snackbar.make(
+                    findViewById(R.id.settings_root),
+                    R.string.permission_needed,
+                    Snackbar.LENGTH_LONG
+                ).show()
+                // Revert: cannot be enabled without permissions.
+                suppressEnabledListener = true
+                switch.isChecked = false
+                suppressEnabledListener = false
+                return@setOnCheckedChangeListener
+            }
             prefs.enabled = checked
             if (checked) {
-                if (Settings.canDrawOverlays(this)) {
-                    OverlayService.start(this)
-                } else {
-                    Snackbar.make(
-                        findViewById(R.id.settings_root),
-                        R.string.permission_needed,
-                        Snackbar.LENGTH_LONG
-                    ).show()
-                }
+                OverlayService.start(this)
             } else {
                 OverlayService.stop(this)
             }
