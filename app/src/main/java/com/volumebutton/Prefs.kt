@@ -50,11 +50,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("button_shape", SHAPE_ROUNDED)
         set(value) = sp.edit().putInt("button_shape", value).apply()
 
-    /** Show the system volume slider (FLAG_SHOW_UI) on volume changes. */
-    var showSystemVolumeUi: Boolean
-        get() = sp.getBoolean("show_system_volume_ui", false)
-        set(value) = sp.edit().putBoolean("show_system_volume_ui", value).apply()
-
     /** Master on/off for the overlay (replaces the start/stop button).
      *  Default OFF: the user enables it explicitly after granting permissions. */
     var enabled: Boolean

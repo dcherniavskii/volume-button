@@ -42,10 +42,6 @@
     <string name="autostart_switch">Enabled</string>
     <string name="autostart_disabled_hint">The overlay will not start automatically after reboot.</string>
 
-    <string name="sysvol_title">System volume slider</string>
-    <string name="sysvol_description">Show the system volume slider when the volume changes via the buttons.</string>
-    <string name="sysvol_switch">Enabled</string>
-
     <string name="enabled_title">Enabled</string>
     <string name="enabled_description">Show the on-screen volume control buttons.</string>
     <string name="enabled_switch">Enabled</string>

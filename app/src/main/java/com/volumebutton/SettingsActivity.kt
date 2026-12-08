@@ -37,7 +37,6 @@ class SettingsActivity : AppCompatActivity() {
         setupOrientationGroup()
         setupShapeGroup()
         setupShowText()
-        setupSysVolumeUi()
         setupAutoStart()
         setupBatterySection()
         setupEnabled()
@@ -251,14 +250,6 @@ class SettingsActivity : AppCompatActivity() {
         switch.setOnCheckedChangeListener { _, checked ->
             prefs.showText = checked
             applySettings()
-        }
-    }
-
-    private fun setupSysVolumeUi() {
-        val switch = findViewById<MaterialSwitch>(R.id.switch_sys_volume_ui)
-        switch.isChecked = prefs.showSystemVolumeUi
-        switch.setOnCheckedChangeListener { _, checked ->
-            prefs.showSystemVolumeUi = checked
         }
     }
 

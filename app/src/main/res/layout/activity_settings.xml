@@ -306,28 +306,6 @@
             android:layout_marginTop="8dp"
             android:text="@string/show_text_switch" />
 
-        <!-- System volume slider on change (default off) -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/sysvol_title"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/sysvol_description"
-            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_sys_volume_ui"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sysvol_switch" />
-
         <!-- Battery & autostart (MIUI/HyperOS resilience) -->
         <TextView
             android:layout_width="wrap_content"
