@@ -315,7 +315,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private fun applyCustomization(view: View) {
         // FR-21: opacity
         view.alpha = prefs.opacity.coerceIn(20, 100) / 100f
-        // Button layout orientation + size (FR-20)
+        // Button layout orientation + size (FR-20); text scales with buttons
         val root = view as android.widget.LinearLayout
         val sizePx = buttonSizePx()
         val vertical = prefs.orientation == Prefs.ORIENTATION_VERTICAL
@@ -326,12 +326,29 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val plus = btnPlus ?: return
         val minus = btnMinus ?: return
         val text = volumeText ?: return
+
+        // Light icons in both themes, same color as the text
+        val tint = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(this, R.color.on_overlay)
+        )
+        plus.imageTintList = tint
+        minus.imageTintList = tint
+        text.setTextColor(tint.defaultColor)
+
+        // Text size scales with the button preset
+        val textSizeSp = when (prefs.sizePreset) {
+            Prefs.SIZE_SMALL -> 14f
+            Prefs.SIZE_LARGE -> 24f
+            else -> 18f
+        }
+        text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+
         val buttonLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx).apply {
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL
         }
         val textLp = if (vertical)
             android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { gravity = Gravity.CENTER }
         else
