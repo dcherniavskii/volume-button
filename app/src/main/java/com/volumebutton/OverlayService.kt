@@ -339,11 +339,18 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         minus.imageTintList = tint
         text.setTextColor(tint.defaultColor)
 
-        // Text size scales with the button preset
+        // Icons scale with the button size: FIT_CENTER + proportional padding
+        val iconPad = (sizePx * 0.18f).roundToInt()
+        for (b in listOf(plus, minus)) {
+            b.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            b.setPadding(iconPad, iconPad, iconPad, iconPad)
+        }
+
+        // Text size scales with the button preset (reduced)
         val textSizeSp = when (prefs.sizePreset) {
-            Prefs.SIZE_SMALL -> 14f
-            Prefs.SIZE_LARGE -> 24f
-            else -> 18f
+            Prefs.SIZE_SMALL -> 11f
+            Prefs.SIZE_LARGE -> 18f
+            else -> 14f
         }
         text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         // Show/hide the value text per settings
