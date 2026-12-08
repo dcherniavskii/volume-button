@@ -80,7 +80,17 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         }
 
         @Volatile
-        var isRunning = false
+        private var instance: OverlayService? = null
+
+        /** True while the service is alive. */
+        val isRunning: Boolean
+            get() = instance != null
+
+        /** True while the overlay window is actually attached to WindowManager.
+         *  The settings start/stop label mirrors this, not just the service
+         *  liveness — MIUI may remove the window while the service lives. */
+        @Volatile
+        var isOverlayVisible = false
             private set
     }
 
@@ -150,9 +160,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         createNotificationChannel()
         startAsForeground()
         registerComponentCallbacks(this)
+        instance = this
         buildOverlay()
         handler.postDelayed(volumeSyncRunnable, VOLUME_SYNC_INTERVAL_MS)
-        isRunning = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -200,6 +210,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     }
 
     private fun removeOverlay() {
+        isOverlayVisible = false
         overlayView?.let {
             runCatching { windowManager.removeViewImmediate(it) }
         }
@@ -233,6 +244,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         updateVolumeText()
 
         windowManager.addView(view, buildLayoutParams())
+        isOverlayVisible = true
     }
 
     /**
@@ -614,7 +626,8 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         unregisterComponentCallbacks(this)
         router.stop()
         removeOverlay()
-        isRunning = false
+        instance = null
+        isOverlayVisible = false
         super.onDestroy()
     }
 

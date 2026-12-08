@@ -77,7 +77,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun setupStartStop() {
         val button = findViewById<Button>(R.id.btn_start_stop)
         button.setOnClickListener {
-            if (OverlayService.isRunning) {
+            if (overlayActive()) {
                 OverlayService.stop(this)
             } else {
                 if (!Settings.canDrawOverlays(this)) {
@@ -90,14 +90,25 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 OverlayService.start(this)
             }
-            button.postDelayed({ updateStartStopButton() }, 200)
+            button.postDelayed({ updateStartStopButton() }, 300)
         }
     }
 
+    /** The overlay counts as "on" only when its window is actually visible. */
+    private fun overlayActive(): Boolean =
+        OverlayService.isRunning && OverlayService.isOverlayVisible
+
     private fun updateStartStopButton() {
         findViewById<Button>(R.id.btn_start_stop).setText(
-            if (OverlayService.isRunning) R.string.stop_overlay else R.string.start_overlay
+            if (overlayActive()) R.string.stop_overlay else R.string.start_overlay
         )
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Refresh the label whenever the screen returns to the app —
+        // service/window state may have changed while we were away.
+        if (hasFocus) updateStartStopButton()
     }
 
     private fun setupPermissionBanner() {
