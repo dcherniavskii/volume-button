@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.SeekBar
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.snackbar.Snackbar
@@ -69,7 +70,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupPermissionBanner() {
-        val banner = findViewById<TextView>(R.id.permission_banner)
+        val banner = findViewById<View>(R.id.permission_banner)
         val button = findViewById<Button>(R.id.btn_grant_permission)
         val canDraw = Settings.canDrawOverlays(this)
         banner.visibility = if (canDraw) android.view.View.GONE else android.view.View.VISIBLE
