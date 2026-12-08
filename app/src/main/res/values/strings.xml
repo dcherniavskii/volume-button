@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Volume Buttons</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Volume button settings</string>
+    <string name="permission_needed">To show volume buttons over other apps, grant the \"Display over other apps\" permission.</string>
+    <string name="grant_permission">Grant permission</string>
+
+    <string name="step_title">Volume step</string>
+    <string name="step_1">1%</string>
+    <string name="step_2">2%</string>
+    <string name="step_5">5%</string>
+    <string name="step_10">10%</string>
+
+    <string name="size_title">Button size</string>
+    <string name="size_small">S</string>
+    <string name="size_medium">M</string>
+    <string name="size_large">L</string>
+
+    <string name="opacity_title">Overlay opacity</string>
+    <string name="opacity_value">%1$d%%</string>
+
+    <string name="zone_title">Default position</string>
+    <string name="zone_left">Left</string>
+    <string name="zone_right">Right</string>
+    <string name="zone_bottom">Bottom</string>
+
+    <string name="autostart_title">Start after reboot</string>
+    <string name="autostart_description">Automatically restore the volume overlay after the device restarts.</string>
+    <string name="autostart_switch">Enabled</string>
+    <string name="autostart_disabled_hint">The overlay will not start automatically after reboot.</string>
+
+    <string name="start_overlay">Start overlay</string>
+    <string name="stop_overlay">Stop overlay</string>
+
+    <!-- Overlay -->
+    <string name="volume_up">Volume up</string>
+    <string name="volume_down">Volume down</string>
+    <string name="volume_percent">%1$d%%</string>
+    <string name="handle_description">Volume controls</string>
+    <string name="collapse_description">Collapse</string>
+    <string name="stream_icon_description">Active audio stream</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">Volume overlay</string>
+    <string name="notification_text">On-screen volume controls are active</string>
+</resources>

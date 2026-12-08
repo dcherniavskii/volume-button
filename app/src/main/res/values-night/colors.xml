@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme (FR-15/FR-16: follows system setting) -->
+    <color name="overlay_surface">#E6F5F5F5</color>
+    <color name="overlay_button">#33000000</color>
+    <color name="overlay_ripple">#4D000000</color>
+    <color name="on_overlay">#FF000000</color>
+    <color name="permission_banner_bg">#3A3A2A</color>
+    <color name="ic_launcher_background">#0D47A1</color>
+</resources>

@@ -1,0 +1,74 @@
+package com.volumebutton
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * FR-23: all settings persisted between restarts.
+ */
+class Prefs(context: Context) {
+
+    companion object {
+        const val STEP_1 = 1
+        const val STEP_2 = 2
+        const val STEP_5 = 5
+        const val STEP_10 = 10
+
+        const val SIZE_SMALL = 0
+        const val SIZE_MEDIUM = 1
+        const val SIZE_LARGE = 2
+
+        const val ZONE_LEFT = 0
+        const val ZONE_RIGHT = 1
+        const val ZONE_BOTTOM = 2
+
+        const val POS_UNSET = Int.MIN_VALUE
+    }
+
+    private val sp: SharedPreferences =
+        context.applicationContext.getSharedPreferences("volume_button_prefs", Context.MODE_PRIVATE)
+
+    /** FR-18: volume step in percent of max (default 5%). */
+    var stepPercent: Int
+        get() = sp.getInt("step_percent", STEP_5)
+        set(value) = sp.edit().putInt("step_percent", value).apply()
+
+    /** FR-20: button size preset (S/M/L). */
+    var sizePreset: Int
+        get() = sp.getInt("size_preset", SIZE_MEDIUM)
+        set(value) = sp.edit().putInt("size_preset", value).apply()
+
+    /** FR-21: overlay opacity, 30..100 percent (default 80). */
+    var opacity: Int
+        get() = sp.getInt("opacity", 80)
+        set(value) = sp.edit().putInt("opacity", value).apply()
+
+    /** FR-22: preferred placement zone. */
+    var zone: Int
+        get() = sp.getInt("zone", ZONE_RIGHT)
+        set(value) = sp.edit().putInt("zone", value).apply()
+
+    /** FR-19: saved custom position (absolute px). POS_UNSET when not dragged yet. */
+    var posX: Int
+        get() = sp.getInt("pos_x", POS_UNSET)
+        set(value) = sp.edit().putInt("pos_x", value).apply()
+
+    var posY: Int
+        get() = sp.getInt("pos_y", POS_UNSET)
+        set(value) = sp.edit().putInt("pos_y", value).apply()
+
+    /** FR-13/FR-14: autostart after reboot (default on). */
+    var autoStart: Boolean
+        get() = sp.getBoolean("auto_start", true)
+        set(value) = sp.edit().putBoolean("auto_start", value).apply()
+
+    /** FR-11: remember collapsed/expanded state. */
+    var collapsed: Boolean
+        get() = sp.getBoolean("collapsed", true)
+        set(value) = sp.edit().putBoolean("collapsed", value).apply()
+
+    fun clearPosition() = sp.edit()
+        .remove("pos_x")
+        .remove("pos_y")
+        .apply()
+}

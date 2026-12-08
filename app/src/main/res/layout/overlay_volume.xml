@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center">
+
+    <!-- Collapsed state: small round handle (FR-11) -->
+    <ImageButton
+        android:id="@+id/btn_handle"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_overlay_handle"
+        android:contentDescription="@string/handle_description"
+        android:src="@drawable/ic_volume_up"
+        app:tint="@color/on_overlay"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+    <!-- Expanded state: volume buttons panel -->
+    <LinearLayout
+        android:id="@+id/panel_expanded"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_overlay_panel"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/btn_minus"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+        android:background="@drawable/bg_overlay_button"
+            android:contentDescription="@string/volume_down"
+            android:src="@drawable/ic_volume_down"
+            app:tint="@color/on_overlay"
+            xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:paddingHorizontal="8dp">
+
+            <ImageButton
+                android:id="@+id/btn_collapse"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/collapse_description"
+                android:src="@drawable/ic_collapse"
+                app:tint="@color/on_overlay"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+            <ImageView
+                android:id="@+id/icon_stream"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginTop="4dp"
+                android:contentDescription="@string/stream_icon_description"
+                android:src="@drawable/ic_music_note"
+                app:tint="@color/on_overlay"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+            <TextView
+                android:id="@+id/text_volume"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/on_overlay"
+                android:textSize="14sp"
+                tools:text="50%"
+                xmlns:tools="http://schemas.android.com/tools" />
+
+            <ProgressBar
+                android:id="@+id/bar_volume"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="80dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:max="100" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_plus"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_overlay_button"
+            android:contentDescription="@string/volume_up"
+            android:src="@drawable/ic_volume_up"
+            app:tint="@color/on_overlay"
+            xmlns:app="http://schemas.android.com/apk/res-auto" />
+    </LinearLayout>
+</LinearLayout>

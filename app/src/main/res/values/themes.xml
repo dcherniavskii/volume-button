@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VolumeButton" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- DayNight: follows system dark/light setting automatically (FR-15/FR-16) -->
+    </style>
+</resources>
