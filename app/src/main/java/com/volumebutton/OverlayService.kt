@@ -46,6 +46,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val REPEAT_INTERVAL_MS = 100L // FR-3
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
+        private const val VOLUME_SYNC_INTERVAL_MS = 500L
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -116,6 +117,25 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var isDragging = false
     private var dragThresholdPx = 0
 
+    /**
+     * Live sync with system-side volume changes (hardware keys, system slider,
+     * other apps). Android has no public volume-change callback API, so we
+     * re-read the stream volume on a light 500ms timer and refresh the label
+     * only when the value actually changed. Cost: one binder call per tick.
+     */
+    private val volumeSyncRunnable = object : Runnable {
+        override fun run() {
+            val stream = router.resolveStream()
+            val maxValue = audioManager.getStreamMaxVolume(stream)
+            val current = audioManager.getStreamVolume(stream)
+            if (stream != trackedStream || current != trackedIndex) {
+                syncIfNeeded(stream, maxValue, current)
+                updateVolumeText()
+            }
+            handler.postDelayed(this, VOLUME_SYNC_INTERVAL_MS)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -131,6 +151,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         startAsForeground()
         registerComponentCallbacks(this)
         buildOverlay()
+        handler.postDelayed(volumeSyncRunnable, VOLUME_SYNC_INTERVAL_MS)
         isRunning = true
     }
 
