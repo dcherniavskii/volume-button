@@ -18,11 +18,13 @@
         android:src="@drawable/ic_volume_down"
         app:tint="@color/on_overlay" />
 
-    <!-- Current volume percent; draggable handle to move the overlay -->
+    <!-- Current volume percent, centered between the buttons; drag handle -->
     <TextView
         android:id="@+id/text_volume"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:gravity="center"
+        android:minWidth="56dp"
         android:paddingHorizontal="10dp"
         android:textColor="@color/on_overlay"
         android:textSize="16sp"

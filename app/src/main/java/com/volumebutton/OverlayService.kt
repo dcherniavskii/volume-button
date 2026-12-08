@@ -158,11 +158,12 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         removeOverlay()
         buildOverlay()
         // Keep position across rebuilds.
-        if (params != null && overlayView != null) {
-            val lp = overlayView!!.layoutParams as WindowManager.LayoutParams
+        val view = overlayView
+        if (params != null && view != null) {
+            val lp = view.layoutParams as WindowManager.LayoutParams
             lp.x = params.x
             lp.y = params.y
-            overlayView!!.layoutParams = lp
+            runCatching { windowManager.updateViewLayout(view, lp) }
         }
     }
 
@@ -204,37 +205,27 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
      */
     private fun setupVolumeButton(button: ImageButton, direction: Int) {
         button.setOnTouchListener { v, event ->
-            val lp = overlayView?.layoutParams as? WindowManager.LayoutParams
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                dragStartX = event.rawX
-                dragStartY = event.rawY
-                dragOriginX = lp?.x ?: 0
-                dragOriginY = lp?.y ?: 0
-                isDragging = false
-                repeatStarted = false
-                v.isPressed = true
-                pendingRepeat = Runnable {
-                    repeatStarted = true
-                    repeatDirection = direction
-                    handler.postDelayed(repeatRunnable, REPEAT_INTERVAL_MS)
+                    beginDrag(event)
+                    repeatStarted = false
+                    v.isPressed = true
+                    pendingRepeat = Runnable {
+                        repeatStarted = true
+                        repeatDirection = direction
+                        handler.postDelayed(repeatRunnable, REPEAT_INTERVAL_MS)
+                    }
+                    v.postDelayed(pendingRepeat!!, LONG_PRESS_DELAY_MS)
+                    true
                 }
-                v.postDelayed(pendingRepeat!!, LONG_PRESS_DELAY_MS)
-                true
-            }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!isDragging && draggedBeyondThreshold(event)) {
-                        isDragging = true
+                    if (updateDrag(event)) {
+                        // Dragging started — cancel tap/long-press behaviour.
                         v.isPressed = false
                         pendingRepeat?.let { v.removeCallbacks(it) }
                         pendingRepeat = null
                         handler.removeCallbacks(repeatRunnable)
                         repeatDirection = 0
-                    }
-                    if (isDragging && lp != null) {
-                        lp.x = clampX(dragOriginX + (event.rawX - dragStartX).roundToInt())
-                        lp.y = clampY(dragOriginY + (event.rawY - dragStartY).roundToInt())
-                        overlayView?.layoutParams = lp
                     }
                     true
                 }
@@ -243,64 +234,82 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
                     pendingRepeat?.let { v.removeCallbacks(it) }
                     pendingRepeat = null
                     val wasRepeat = repeatStarted
+                    val wasDrag = isDragging
                     handler.removeCallbacks(repeatRunnable)
                     repeatDirection = 0
-                    if (isDragging) {
-                        if (lp != null) {
-                            prefs.posX = lp.x // FR-19: persist position
-                            prefs.posY = lp.y
-                        }
-                    } else if (!wasRepeat && event.action == MotionEvent.ACTION_UP) {
+                    endDrag()
+                    if (!wasDrag && !wasRepeat && event.action == MotionEvent.ACTION_UP) {
                         adjustVolume(direction) // tap = one step
                     }
-                    isDragging = false
                     true
                 }
                 else -> false
             }
         }
+    }
+
+    /** FR-19: the percent label is also a drag handle. */
+    private fun setupLabelDrag(label: TextView) {
+        label.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    beginDrag(event)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    updateDrag(event)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    endDrag()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun beginDrag(event: MotionEvent) {
+        dragStartX = event.rawX
+        dragStartY = event.rawY
+        val lp = overlayView?.layoutParams as? WindowManager.LayoutParams ?: return
+        dragOriginX = lp.x
+        dragOriginY = lp.y
+        isDragging = false
+    }
+
+    /** Returns true once the drag threshold is exceeded; updates position while dragging. */
+    private fun updateDrag(event: MotionEvent): Boolean {
+        val view = overlayView ?: return false
+        val lp = view.layoutParams as? WindowManager.LayoutParams ?: return false
+        if (!isDragging && draggedBeyondThreshold(event)) {
+            isDragging = true
+        }
+        if (isDragging) {
+            lp.x = clampX(dragOriginX + (event.rawX - dragStartX).roundToInt())
+            lp.y = clampY(dragOriginY + (event.rawY - dragStartY).roundToInt())
+            // Overlay windows require updateViewLayout — assigning layoutParams alone
+            // does not move a WindowManager-managed view.
+            runCatching { windowManager.updateViewLayout(view, lp) }
+        }
+        return isDragging
+    }
+
+    private fun endDrag() {
+        if (isDragging) {
+            val lp = overlayView?.layoutParams as? WindowManager.LayoutParams
+            if (lp != null) {
+                prefs.posX = lp.x // FR-19: persist position
+                prefs.posY = lp.y
+            }
+        }
+        isDragging = false
     }
 
     private fun draggedBeyondThreshold(event: MotionEvent): Boolean {
         val dx = abs(event.rawX - dragStartX)
         val dy = abs(event.rawY - dragStartY)
         return dx > dragThresholdPx || dy > dragThresholdPx
-    }
-
-    /** FR-19: the percent label is also a drag handle. */
-    private fun setupLabelDrag(label: TextView) {
-        label.setOnTouchListener { _, event ->
-            val lp = overlayView?.layoutParams as? WindowManager.LayoutParams
-                ?: return@setOnTouchListener false
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    dragStartX = event.rawX
-                    dragStartY = event.rawY
-                    dragOriginX = lp.x
-                    dragOriginY = lp.y
-                    isDragging = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (!isDragging && draggedBeyondThreshold(event)) isDragging = true
-                    if (isDragging) {
-                        lp.x = clampX(dragOriginX + (event.rawX - dragStartX).roundToInt())
-                        lp.y = clampY(dragOriginY + (event.rawY - dragStartY).roundToInt())
-                        overlayView?.layoutParams = lp
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (isDragging) {
-                        prefs.posX = lp.x
-                        prefs.posY = lp.y
-                    }
-                    isDragging = false
-                    true
-                }
-                else -> false
-            }
-        }
     }
 
     private fun applyCustomization(view: View) {
@@ -317,7 +326,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val plus = btnPlus ?: return
         val minus = btnMinus ?: return
         val text = volumeText ?: return
-        val buttonLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
+        val buttonLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx).apply {
+            if (vertical) gravity = Gravity.CENTER_HORIZONTAL
+        }
         val textLp = if (vertical)
             android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
@@ -327,7 +338,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { gravity = Gravity.CENTER_VERTICAL }
+            ).apply { gravity = Gravity.CENTER }
 
         root.removeAllViews()
         if (vertical) {
@@ -367,16 +378,17 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
+        // Always absolute top-left coordinates — drag math relies on it.
         lp.gravity = Gravity.TOP or Gravity.START
 
         val metrics = resources.displayMetrics
+        val marginPx = (16 * resources.displayMetrics.density).roundToInt()
         if (prefs.posX != Prefs.POS_UNSET && prefs.posY != Prefs.POS_UNSET) {
             lp.x = prefs.posX.coerceIn(0, max(0, metrics.widthPixels))
             lp.y = prefs.posY.coerceIn(0, max(0, metrics.heightPixels))
         } else {
-            // Default placement: right edge, upper third
-            lp.gravity = Gravity.TOP or Gravity.END
-            lp.x = 0
+            // Default placement: right edge, upper third (absolute coords)
+            lp.x = max(marginPx, metrics.widthPixels - metrics.widthPixels / 4)
             lp.y = metrics.heightPixels / 3
         }
         return lp
