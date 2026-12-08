@@ -384,6 +384,28 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val gapTextPx = (2 * density).roundToInt()
         val gapHiddenPx = (16 * density).roundToInt()
 
+        // HyperOS-style icon background: rounded square (squircle-like),
+        // corner radius scales with the button size (~25%).
+        val bgShape = android.graphics.drawable.GradientDrawable().apply {
+            setColor(
+                androidx.core.content.ContextCompat.getColor(
+                    this@OverlayService, R.color.overlay_button
+                )
+            )
+            cornerRadius = sizePx * 0.25f
+        }
+        val bg = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(
+                androidx.core.content.ContextCompat.getColor(
+                    this@OverlayService, R.color.overlay_ripple
+                )
+            ),
+            bgShape,
+            null
+        )
+        plus.background = bg
+        minus.background = bg
+
         val plusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
         val minusLp = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
         val textLp = android.widget.LinearLayout.LayoutParams(
