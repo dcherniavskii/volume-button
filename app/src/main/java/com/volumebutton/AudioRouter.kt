@@ -162,6 +162,6 @@ class AudioRouter(private val context: Context) {
         private const val TAG = "VolumeButton"
 
         /** Grace period (ms) to keep call state after last voice-comm playback. */
-        private const val PLAY_CALL_GRACE_MS = 10_000L
+        private const val PLAY_CALL_GRACE_MS = 1_000L
     }
 }
