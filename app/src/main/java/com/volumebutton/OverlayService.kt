@@ -124,10 +124,11 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
-        router = AudioRouter(this).apply {
-            setListener(this@OverlayService)
-            start()
-        }
+        // IMPORTANT: assign `router` before registering the listener —
+        // AudioRouter.start() may invoke onStreamChanged() synchronously.
+        router = AudioRouter(this)
+        router.setListener(this)
+        router.start()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startAsForeground()
@@ -380,6 +381,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     }
 
     private fun updateIndicatorVisibility(visible: Boolean) {
+        if (!::router.isInitialized) return
         val stream = router.resolveStream()
         val maxValue = max(1, audioManager.getStreamMaxVolume(stream))
         val value = audioManager.getStreamVolume(stream)
