@@ -1,5 +1,8 @@
 package com.volumebutton
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,6 +24,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.app.ServiceCompat
@@ -47,7 +52,6 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
-        private const val LOG_PHYS_SYNC_INTERVAL_MS = 250L
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -142,31 +146,11 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             val stream = router.resolveStream()
             val maxValue = audioManager.getStreamMaxVolume(stream)
             val current = audioManager.getStreamVolume(stream)
-            if (stream != trackedStream) {
+            if (stream != trackedStream || current != trackedIndex) {
                 syncIfNeeded(stream, maxValue, current)
                 updateVolumeText()
-            } else if (current != trackedIndex) {
-                if (prefs.logPhysicalKeys) {
-                    // External change (hardware keys / system slider): convert
-                    // it into the next/previous step of the log grid in the
-                    // same direction, so physical keys feel logarithmic too.
-                    val direction = if (current > trackedIndex) 1 else -1
-                    val n = prefs.stepCount.coerceAtLeast(1)
-                    val newStep = (trackedStep + direction).coerceIn(0, n)
-                    val target = indexForStep(newStep, maxValue)
-                    if (target != trackedIndex) {
-                        audioManager.setStreamVolume(stream, target, 0)
-                        trackedIndex = target
-                    }
-                    trackedStep = newStep
-                } else {
-                    syncIfNeeded(stream, maxValue, current)
-                }
-                updateVolumeText()
             }
-            val interval =
-                if (prefs.logPhysicalKeys) LOG_PHYS_SYNC_INTERVAL_MS else VOLUME_SYNC_INTERVAL_MS
-            handler.postDelayed(this, interval)
+            handler.postDelayed(this, VOLUME_SYNC_INTERVAL_MS)
         }
     }
 
@@ -235,6 +219,8 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     private fun removeOverlay() {
         isOverlayVisible = false
+        valueAnimators.forEach { it.cancel() }
+        valueAnimators.clear()
         overlayView?.let {
             runCatching { windowManager.removeViewImmediate(it) }
         }
@@ -578,39 +564,29 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
      */
     private var trackedStream = -1
     private var trackedIndex = -1
-    private var trackedStep = 0
+    private var trackedPercent = 0f
+
+    /** FR-34: sideways slide animation state for the value text. */
+    private var lastShownValue = -1
+    private val valueAnimators = mutableListOf<ObjectAnimator>()
 
     /**
-     * Log-perceptual mapping: step k (0..N) -> system index.
-     *
-     * Equal steps mean equal perceived loudness increments:
-     * index = max^(k/N) (geometric progression), step 0 stays mute.
-     * This replaces the old linear percent math, where low steps were
-     * too coarse and high steps too fine for human hearing.
+     * Snap a raw percent to the nearest multiple of the configured step.
+     * Applied ONLY to changes made through the app's buttons — external
+     * changes (hardware keys, system slider) are displayed as-is.
      */
-    private fun indexForStep(step: Int, max: Int): Int {
-        if (max <= 0) return 0
-        if (step <= 0) return 0
-        val n = prefs.stepCount.coerceAtLeast(1)
-        val v = Math.pow(max.toDouble(), step.toDouble() / n.toDouble())
-        return Math.round(v).toInt().coerceIn(1, max)
-    }
-
-    /** Inverse mapping: system index -> nearest step on the log grid. */
-    private fun stepForIndex(index: Int, max: Int): Int {
-        if (max <= 0) return 0
-        if (index <= 0) return 0
-        val n = prefs.stepCount.coerceAtLeast(1)
-        val f = Math.log(index.toDouble()) / Math.log(max.toDouble())
-        return Math.round(f * n).toInt().coerceIn(0, n)
+    private fun quantize(percent: Float): Float {
+        val step = Prefs.DEFAULT_STEP_PERCENT
+        val snapped = (percent / step).roundToInt() * step
+        return snapped.toFloat().coerceIn(0f, 100f)
     }
 
     private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
         if (stream != trackedStream || currentIndex != trackedIndex) {
             trackedStream = stream
             trackedIndex = currentIndex
-            // External change: snap to the nearest step of the log grid.
-            trackedStep = stepForIndex(currentIndex, max)
+            // No quantization here: show the real system value unchanged.
+            trackedPercent = if (max > 0) currentIndex * 100f / max else 0f
         }
     }
 
@@ -620,14 +596,13 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
 
-        val n = prefs.stepCount.coerceAtLeast(1)
-        val newStep = (trackedStep + direction).coerceIn(0, n)
-        val targetIndex = indexForStep(newStep, maxValue)
+        val newPercent = quantize(trackedPercent + direction * Prefs.DEFAULT_STEP_PERCENT)
+        val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
         if (targetIndex != trackedIndex) {
             audioManager.setStreamVolume(stream, targetIndex, 0)
             trackedIndex = targetIndex
         }
-        trackedStep = newStep
+        trackedPercent = newPercent
         updateVolumeText()
     }
 
@@ -637,10 +612,39 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val maxValue = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
-        // Display percent = position on the step grid, not the absolute level:
-        // 10 steps -> +-10 per tap, 20 steps -> +-5 per tap.
-        val n = prefs.stepCount.coerceAtLeast(1)
-        text.text = getString(R.string.volume_percent, trackedStep * 100 / n)
+        val shown = (trackedPercent / Prefs.DEFAULT_STEP_PERCENT).roundToInt()
+        if (shown != lastShownValue) {
+            if (lastShownValue >= 0) animateValueChange(shown > lastShownValue)
+            lastShownValue = shown
+        }
+        text.text = getString(R.string.volume_percent, shown)
+    }
+
+    /**
+     * FR-34: ~2s sideways slide of the value text while it changes.
+     * The value slides out toward the direction of the change (increase ->
+     * right, decrease -> left) and returns; the volume buttons stay in place.
+     */
+    private fun animateValueChange(increase: Boolean) {
+        val text = volumeText ?: return
+        val dir = if (increase) 1f else -1f
+        val shiftPx = 24f * resources.displayMetrics.density
+        valueAnimators.forEach { it.cancel() }
+        valueAnimators.clear()
+        val out = ObjectAnimator.ofFloat(text, View.TRANSLATION_X, dir * shiftPx)
+        out.duration = 400
+        out.interpolator = DecelerateInterpolator()
+        out.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                val back = ObjectAnimator.ofFloat(text, View.TRANSLATION_X, 0f)
+                back.duration = 1600
+                back.interpolator = AccelerateDecelerateInterpolator()
+                back.start()
+                valueAnimators.add(back)
+            }
+        })
+        out.start()
+        valueAnimators.add(out)
     }
 
     //endregion

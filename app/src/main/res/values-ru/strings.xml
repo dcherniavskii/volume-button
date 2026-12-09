@@ -7,9 +7,6 @@
     <string name="permission_needed">Для отображения кнопок громкости поверх других приложений выдайте разрешение «Поверх других приложений».</string>
     <string name="grant_permission">Выдать разрешение</string>
 
-    <string name="step_title">Шаги громкости</string>
-    <string name="steps_count_10">10 шагов</string>
-    <string name="steps_count_20">20 шагов</string>
 
     <string name="size_title">Размер кнопок</string>
     <string name="size_small">S</string>
@@ -39,10 +36,6 @@
     <string name="autostart_description">Автоматически восстанавливать оверлей с кнопками громкости после перезагрузки устройства.</string>
     <string name="autostart_switch">Включено</string>
     <string name="autostart_disabled_hint">Оверлей не будет запускаться автоматически после перезагрузки.</string>
-
-    <string name="logkeys_title">Логарифмические аппаратные кнопки</string>
-    <string name="logkeys_description">Преобразует нажатия аппаратных кнопок громкости к той же логарифмической сетке шагов, что и экранные кнопки.</string>
-    <string name="logkeys_switch">Включено</string>
 
     <string name="enabled_title">Включено</string>
     <string name="enabled_description">Показывать экранные кнопки регулировки громкости.</string>

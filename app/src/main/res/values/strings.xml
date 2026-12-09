@@ -7,9 +7,6 @@
     <string name="permission_needed">To show volume buttons over other apps, grant the \"Display over other apps\" permission.</string>
     <string name="grant_permission">Grant permission</string>
 
-    <string name="step_title">Volume steps</string>
-    <string name="steps_count_10">10 steps</string>
-    <string name="steps_count_20">20 steps</string>
 
     <string name="size_title">Button size</string>
     <string name="size_small">S</string>
@@ -39,10 +36,6 @@
     <string name="autostart_description">Automatically restore the volume overlay after the device restarts.</string>
     <string name="autostart_switch">Enabled</string>
     <string name="autostart_disabled_hint">The overlay will not start automatically after reboot.</string>
-
-    <string name="logkeys_title">Logarithmic hardware keys</string>
-    <string name="logkeys_description">Convert physical volume key presses to the same log step grid as the on-screen buttons.</string>
-    <string name="logkeys_switch">Enabled</string>
 
     <string name="enabled_title">Enabled</string>
     <string name="enabled_description">Show the on-screen volume control buttons.</string>

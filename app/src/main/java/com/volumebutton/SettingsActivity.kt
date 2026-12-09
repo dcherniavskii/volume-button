@@ -31,13 +31,11 @@ class SettingsActivity : AppCompatActivity() {
 
         setupPermissionBanner()
         requestRuntimePermissionsOnce()
-        setupStepGroup()
         setupSizeGroup()
         setupOpacityGroup()
         setupOrientationGroup()
         setupShapeGroup()
         setupShowText()
-        setupLogKeys()
         setupAutoStart()
         setupBatterySection()
         setupEnabled()
@@ -149,16 +147,6 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupStepGroup() {
-        val group = findViewById<MaterialButtonToggleGroup>(R.id.group_step)
-        group.check(if (prefs.stepCount == Prefs.STEPS_20) R.id.btn_steps_20 else R.id.btn_steps_10)
-        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            prefs.stepCount = if (checkedId == R.id.btn_steps_20) Prefs.STEPS_20 else Prefs.STEPS_10
-            applySettings()
-        }
-    }
-
     private fun setupSizeGroup() {
         val group = findViewById<MaterialButtonToggleGroup>(R.id.group_size)
         group.check(
@@ -240,14 +228,6 @@ class SettingsActivity : AppCompatActivity() {
         switch.setOnCheckedChangeListener { _, checked ->
             prefs.showText = checked
             applySettings()
-        }
-    }
-
-    private fun setupLogKeys() {
-        val switch = findViewById<MaterialSwitch>(R.id.switch_log_keys)
-        switch.isChecked = prefs.logPhysicalKeys
-        switch.setOnCheckedChangeListener { _, checked ->
-            prefs.logPhysicalKeys = checked
         }
     }
 
