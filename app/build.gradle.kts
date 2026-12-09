@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Release signing: keystore path & passwords are read from local.properties
+// (git-ignored). Without them the release build stays unsigned.
+val localProps = Properties().apply {
+    val lp = rootProject.file("local.properties")
+    if (lp.exists()) lp.inputStream().use { load(it) }
+}
+val hasKeystore = localProps.getProperty("keystore.path") != null
 
 android {
     namespace = "com.volumebutton"
@@ -19,15 +29,11 @@ android {
     // (git-ignored). Without them the release build stays unsigned.
     signingConfigs {
         create("release") {
-            val props = java.util.Properties()
-            val lp = rootProject.file("local.properties")
-            if (lp.exists()) lp.inputStream().use { props.load(it) }
-            val path = props.getProperty("keystore.path")
-            if (path != null) {
-                storeFile = file(path)
-                storePassword = props.getProperty("keystore.storePassword")
-                keyAlias = props.getProperty("keystore.keyAlias")
-                keyPassword = props.getProperty("keystore.keyPassword")
+            if (hasKeystore) {
+                storeFile = file(localProps.getProperty("keystore.path"))
+                storePassword = localProps.getProperty("keystore.storePassword")
+                keyAlias = localProps.getProperty("keystore.keyAlias")
+                keyPassword = localProps.getProperty("keystore.keyPassword")
             }
         }
     }
@@ -39,11 +45,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val ksPath = java.util.Properties().apply {
-                val lp = rootProject.file("local.properties")
-                if (lp.exists()) lp.inputStream().use { load(it) }
-            }.getProperty("keystore.path")
-            signingConfig = if (ksPath != null) signingConfigs.getByName("release") else null
+            signingConfig = if (hasKeystore) signingConfigs.getByName("release") else null
         }
     }
 
