@@ -615,17 +615,31 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, max, current)
 
-        // Same system call the hardware keys use: the framework applies
-        // its own step, so our buttons match the system buttons exactly.
-        audioManager.adjustStreamVolume(
-            stream,
-            if (direction > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-            0
-        )
-        trackedIndex = audioManager.getStreamVolume(stream)
-        val n = maxSteps(max, systemStep(stream))
+        val step = systemStep(stream)
+        val n = maxSteps(max, step)
         if (stepPos < 0) stepPos = 0
-        stepPos = (stepPos + direction).coerceIn(0, n)
+
+        // Snap to the system step grid. When the volume sits exactly on a
+        // grid point, step with the same AudioManager.adjustStreamVolume()
+        // call the hardware keys use (identical to the system buttons). When
+        // it sits between grid points — e.g. a value set by the system
+        // slider (19 with step 10) — move to the nearest grid point in the
+        // press direction, so the result is always a multiple of the step
+        // (19 + -> 30, not 29).
+        val gridPos = (current.toDouble() / step).roundToInt()
+        if (gridPos * step == current) {
+            audioManager.adjustStreamVolume(
+                stream,
+                if (direction > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                0
+            )
+            stepPos = (stepPos + direction).coerceIn(0, n)
+        } else {
+            val target = ((gridPos + direction) * step).coerceIn(0, max)
+            audioManager.setStreamVolume(stream, target, 0)
+            stepPos = (target.toDouble() / step).roundToInt().coerceIn(0, n)
+        }
+        trackedIndex = audioManager.getStreamVolume(stream)
         updateVolumeText()
     }
 
