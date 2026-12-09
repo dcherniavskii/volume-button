@@ -79,6 +79,12 @@ app/src/main/java/com/volumebutton/
   probe/внешняя синхронизация видят дельту 0; номер шага ведётся внутренним
   счётчиком нажатий, фактическая громкость меняется системным вызовом.
 
+## Релизы
+
+APK в GitHub Releases публикуется под узнаваемым именем
+`FloatingVolumeButtons-<version>-release.apk` (имя задаётся при загрузке
+ассета через API; артефакт сборки — `app-release.apk`).
+
 ## Проверено на устройствах
 
 - Xiaomi Pad 5 (22081281AC, MIUI/HyperOS);

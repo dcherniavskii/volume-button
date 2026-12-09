@@ -18,11 +18,13 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.volumebutton"
+        // Unique application identifier (changed from com.volumebutton in 2.0.0:
+        // the old id was too generic; on-device the app is a separate install).
+        applicationId = "com.dcherniavskii.floatingvolumebuttons"
         minSdk = 29
         targetSdk = 34
-        versionCode = 23
-        versionName = "1.12.2"
+        versionCode = 25
+        versionName = "2.0.0"
     }
 
     // Release signing: keystore path & passwords are read from local.properties
