@@ -11,8 +11,25 @@ android {
         applicationId = "com.volumebutton"
         minSdk = 29
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.12.1"
+        versionCode = 23
+        versionName = "1.12.2"
+    }
+
+    // Release signing: keystore path & passwords are read from local.properties
+    // (git-ignored). Without them the release build stays unsigned.
+    signingConfigs {
+        create("release") {
+            val props = java.util.Properties()
+            val lp = rootProject.file("local.properties")
+            if (lp.exists()) lp.inputStream().use { props.load(it) }
+            val path = props.getProperty("keystore.path")
+            if (path != null) {
+                storeFile = file(path)
+                storePassword = props.getProperty("keystore.storePassword")
+                keyAlias = props.getProperty("keystore.keyAlias")
+                keyPassword = props.getProperty("keystore.keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -22,6 +39,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            val ksPath = java.util.Properties().apply {
+                val lp = rootProject.file("local.properties")
+                if (lp.exists()) lp.inputStream().use { load(it) }
+            }.getProperty("keystore.path")
+            signingConfig = if (ksPath != null) signingConfigs.getByName("release") else null
         }
     }
 
