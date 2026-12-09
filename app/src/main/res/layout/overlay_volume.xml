@@ -1,47 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FR: two volume buttons with current volume percent between them.
-     Background only on buttons; the center text has no background. -->
+<!-- Two volume buttons with the current level between them; a big level
+     readout next to the buttons appears for 2s while the value changes
+     (the small one is hidden during that time). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
+    android:padding="8dp"
     android:background="@android:color/transparent">
 
-    <ImageButton
-        android:id="@+id/btn_minus"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
-        android:background="@drawable/bg_overlay_button"
-        android:contentDescription="@string/volume_down"
-        android:src="@drawable/ic_volume_down"
-        app:tint="@color/on_overlay" />
-
-    <!-- Current volume value, centered between the buttons; drag handle.
-         Size scales with the button preset (see applyCustomization). -->
+    <!-- Big level readout (shown for 2s on change) -->
     <TextView
-        android:id="@+id/text_volume"
+        android:id="@+id/text_volume_big"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
         android:gravity="center"
-        android:paddingHorizontal="6dp"
         android:textColor="@color/on_overlay"
-        android:textSize="14sp"
+        android:textSize="34sp"
         android:textStyle="bold"
         android:shadowColor="@color/overlay_text_shadow"
         android:shadowDx="0"
         android:shadowDy="0"
-        android:shadowRadius="6"
-        tools:text="20"
+        android:shadowRadius="8"
+        android:visibility="gone"
+        tools:text="12"
         xmlns:tools="http://schemas.android.com/tools" />
 
-    <ImageButton
-        android:id="@+id/btn_plus"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
-        android:background="@drawable/bg_overlay_button"
-        android:contentDescription="@string/volume_up"
-        android:src="@drawable/ic_volume_up"
-        app:tint="@color/on_overlay" />
+    <!-- Buttons panel; orientation applied in code -->
+    <LinearLayout
+        android:id="@+id/panel_buttons"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageButton
+            android:id="@+id/btn_minus"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_overlay_button"
+            android:contentDescription="@string/volume_down"
+            android:src="@drawable/ic_volume_down"
+            app:tint="@color/on_overlay" />
+
+        <!-- Small level value, centered between the buttons; drag handle -->
+        <TextView
+            android:id="@+id/text_volume"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingHorizontal="6dp"
+            android:textColor="@color/on_overlay"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:shadowColor="@color/overlay_text_shadow"
+            android:shadowDx="0"
+            android:shadowDy="0"
+            android:shadowRadius="6"
+            tools:text="3"
+            xmlns:tools="http://schemas.android.com/tools" />
+
+        <ImageButton
+            android:id="@+id/btn_plus"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_overlay_button"
+            android:contentDescription="@string/volume_up"
+            android:src="@drawable/ic_volume_up"
+            app:tint="@color/on_overlay" />
+    </LinearLayout>
 </LinearLayout>

@@ -1,8 +1,5 @@
 package com.volumebutton
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ObjectAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -24,8 +21,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.DecelerateInterpolator
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.app.ServiceCompat
@@ -52,6 +47,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
+        private const val BIG_READOUT_MS = 2000L
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -114,6 +110,14 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var btnPlus: ImageButton? = null
     private var btnMinus: ImageButton? = null
     private var volumeText: TextView? = null
+    private var bigText: TextView? = null
+
+    /** FR-34: big level readout shown next to the buttons for 2s on change. */
+    private var lastShownLevel = Int.MIN_VALUE
+    private val hideBigRunnable = Runnable {
+        bigText?.visibility = View.GONE
+        volumeText?.visibility = if (prefs.showText) View.VISIBLE else View.GONE
+    }
 
     private var repeatDirection = 0
     private var pendingRepeat: Runnable? = null
@@ -219,8 +223,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     private fun removeOverlay() {
         isOverlayVisible = false
-        valueAnimators.forEach { it.cancel() }
-        valueAnimators.clear()
+        handler.removeCallbacks(hideBigRunnable)
         overlayView?.let {
             runCatching { windowManager.removeViewImmediate(it) }
         }
@@ -245,6 +248,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         btnPlus = view.findViewById(R.id.btn_plus)
         btnMinus = view.findViewById(R.id.btn_minus)
         volumeText = view.findViewById(R.id.text_volume)
+        bigText = view.findViewById(R.id.text_volume_big)
 
         setupVolumeButton(btnMinus!!, -1)
         setupVolumeButton(btnPlus!!, 1)
@@ -373,11 +377,14 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private fun applyCustomization(view: View) {
         // FR-21: opacity
         view.alpha = prefs.opacity.coerceIn(20, 100) / 100f
-        // Button layout orientation + size (FR-20); text scales with buttons
+        // Button layout orientation + size (FR-20); text scales with buttons.
+        // Root stays horizontal: [big readout][panel]; panel orientation per
+        // settings.
         val root = view as android.widget.LinearLayout
+        val panel = view.findViewById<android.widget.LinearLayout>(R.id.panel_buttons)
         val sizePx = buttonSizePx()
         val vertical = prefs.orientation == Prefs.ORIENTATION_VERTICAL
-        root.orientation =
+        panel.orientation =
             if (vertical) android.widget.LinearLayout.VERTICAL
             else android.widget.LinearLayout.HORIZONTAL
 
@@ -448,20 +455,20 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             }
         }
 
-        root.removeAllViews()
+        panel.removeAllViews()
         plus.layoutParams = plusLp
         minus.layoutParams = minusLp
         text.layoutParams = textLp
         if (vertical) {
             // Vertical: [+] on top, value in the middle, [-] at the bottom
-            root.addView(plus)
-            root.addView(text)
-            root.addView(minus)
+            panel.addView(plus)
+            panel.addView(text)
+            panel.addView(minus)
         } else {
             // Horizontal: [-] value [+]
-            root.addView(minus)
-            root.addView(text)
-            root.addView(plus)
+            panel.addView(minus)
+            panel.addView(text)
+            panel.addView(plus)
         }
     }
 
@@ -554,39 +561,17 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     //region Volume
 
     /**
-     * Virtual volume tracking in percent space (0..100).
-     *
-     * Stream volume is an integer index (0..max); with max=15 a "5%" step is
-     * physically 0.75 index units, so naive index math overshoots ("5% -> 6%",
-     * "1% -> 2%"). We track the exact percent value and map it to the nearest
-     * index only when applying. Resyncs from the real stream on external
-     * changes (hardware keys, system UI).
+     * Tracked stream/index state for sync with external changes.
+     * Step per press = one system index unit, as defined by Android
+     * (same as hardware keys / system slider).
      */
     private var trackedStream = -1
     private var trackedIndex = -1
-    private var trackedPercent = 0f
-
-    /** FR-34: sideways slide animation state for the value text. */
-    private var lastShownValue = -1
-    private val valueAnimators = mutableListOf<ObjectAnimator>()
-
-    /**
-     * Snap a raw percent to the nearest multiple of the configured step.
-     * Applied ONLY to changes made through the app's buttons — external
-     * changes (hardware keys, system slider) are displayed as-is.
-     */
-    private fun quantize(percent: Float): Float {
-        val step = Prefs.DEFAULT_STEP_PERCENT
-        val snapped = (percent / step).roundToInt() * step
-        return snapped.toFloat().coerceIn(0f, 100f)
-    }
 
     private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
         if (stream != trackedStream || currentIndex != trackedIndex) {
             trackedStream = stream
             trackedIndex = currentIndex
-            // No quantization here: show the real system value unchanged.
-            trackedPercent = if (max > 0) currentIndex * 100f / max else 0f
         }
     }
 
@@ -596,13 +581,12 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
 
-        val newPercent = quantize(trackedPercent + direction * Prefs.DEFAULT_STEP_PERCENT)
-        val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
-        if (targetIndex != trackedIndex) {
-            audioManager.setStreamVolume(stream, targetIndex, 0)
-            trackedIndex = targetIndex
+        // Android-defined step: one index unit per press.
+        val target = (trackedIndex + direction).coerceIn(0, maxValue)
+        if (target != trackedIndex) {
+            audioManager.setStreamVolume(stream, target, 0)
+            trackedIndex = target
         }
-        trackedPercent = newPercent
         updateVolumeText()
     }
 
@@ -612,39 +596,22 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val maxValue = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
-        val shown = (trackedPercent / Prefs.DEFAULT_STEP_PERCENT).roundToInt()
-        if (shown != lastShownValue) {
-            if (lastShownValue >= 0) animateValueChange(shown > lastShownValue)
-            lastShownValue = shown
-        }
-        text.text = getString(R.string.volume_percent, shown)
-    }
+        // Display the current level (index), e.g. 1, 2, 3, ...
+        text.text = getString(R.string.volume_percent, trackedIndex)
 
-    /**
-     * FR-34: ~2s sideways slide of the value text while it changes.
-     * The value slides out toward the direction of the change (increase ->
-     * right, decrease -> left) and returns; the volume buttons stay in place.
-     */
-    private fun animateValueChange(increase: Boolean) {
-        val text = volumeText ?: return
-        val dir = if (increase) 1f else -1f
-        val shiftPx = 24f * resources.displayMetrics.density
-        valueAnimators.forEach { it.cancel() }
-        valueAnimators.clear()
-        val out = ObjectAnimator.ofFloat(text, View.TRANSLATION_X, dir * shiftPx)
-        out.duration = 400
-        out.interpolator = DecelerateInterpolator()
-        out.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                val back = ObjectAnimator.ofFloat(text, View.TRANSLATION_X, 0f)
-                back.duration = 1600
-                back.interpolator = AccelerateDecelerateInterpolator()
-                back.start()
-                valueAnimators.add(back)
+        // FR-34: on level change show the big readout next to the buttons
+        // for 2 seconds; the small value between buttons is hidden meanwhile.
+        if (trackedIndex != lastShownLevel) {
+            val first = lastShownLevel == Int.MIN_VALUE
+            lastShownLevel = trackedIndex
+            if (!first) {
+                bigText?.text = text.text
+                bigText?.visibility = View.VISIBLE
+                text.visibility = View.GONE
+                handler.removeCallbacks(hideBigRunnable)
+                handler.postDelayed(hideBigRunnable, BIG_READOUT_MS)
             }
-        })
-        out.start()
-        valueAnimators.add(out)
+        }
     }
 
     //endregion

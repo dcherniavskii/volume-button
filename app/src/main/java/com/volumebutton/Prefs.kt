@@ -9,14 +9,6 @@ import android.content.SharedPreferences
 class Prefs(context: Context) {
 
     companion object {
-        const val STEP_1 = 1
-        const val STEP_2 = 2
-        const val STEP_5 = 5
-        const val STEP_10 = 10
-
-        /** Fixed volume step in percent of max (setting removed by request). */
-        const val DEFAULT_STEP_PERCENT = 5
-
         const val SIZE_SMALL = 0
         const val SIZE_MEDIUM = 1
         const val SIZE_LARGE = 2
