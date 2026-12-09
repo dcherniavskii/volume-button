@@ -47,7 +47,6 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
-        private const val BIG_READOUT_MS = 2000L
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -110,14 +109,14 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var btnPlus: ImageButton? = null
     private var btnMinus: ImageButton? = null
     private var volumeText: TextView? = null
-    private var bigText: TextView? = null
 
-    /** FR-34: big level readout shown next to the buttons for 2s on change. */
-    private var lastShownLevel = Int.MIN_VALUE
-    private val hideBigRunnable = Runnable {
-        bigText?.visibility = View.GONE
-        volumeText?.visibility = if (prefs.showText) View.VISIBLE else View.GONE
-    }
+    /**
+     * System volume step, learned at runtime from AudioManager (the same API
+     * hardware keys use) — no hardcoded values. Net-zero probe: raise then
+     * lower, so the volume ends where it started.
+     */
+    private var learnedStep = 0
+    private var learnedStepStream = -1
 
     private var repeatDirection = 0
     private var pendingRepeat: Runnable? = null
@@ -223,7 +222,6 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     private fun removeOverlay() {
         isOverlayVisible = false
-        handler.removeCallbacks(hideBigRunnable)
         overlayView?.let {
             runCatching { windowManager.removeViewImmediate(it) }
         }
@@ -248,7 +246,6 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         btnPlus = view.findViewById(R.id.btn_plus)
         btnMinus = view.findViewById(R.id.btn_minus)
         volumeText = view.findViewById(R.id.text_volume)
-        bigText = view.findViewById(R.id.text_volume_big)
 
         setupVolumeButton(btnMinus!!, -1)
         setupVolumeButton(btnPlus!!, 1)
@@ -561,57 +558,86 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     //region Volume
 
     /**
-     * Tracked stream/index state for sync with external changes.
-     * Step per press = one system index unit, as defined by Android
-     * (same as hardware keys / system slider).
+     * Tracked stream/index state for sync with external changes, plus the
+     * displayed step counter. The step magnitude comes from the device
+     * (probeStep learns it via the same AudioManager call hardware keys
+     * use) — no hardcoded values. The counter keeps working on firmware
+     * where the volume readback is decoupled from the real state (MIUI).
      */
     private var trackedStream = -1
     private var trackedIndex = -1
+    private var stepPos = -1
+
+    private fun systemStep(stream: Int): Int {
+        if (learnedStepStream != stream) probeStep(stream)
+        return if (learnedStep > 0) learnedStep else 1
+    }
+
+    private fun maxSteps(max: Int, step: Int): Int =
+        max(1, (max.toDouble() / step).roundToInt())
 
     private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
         if (stream != trackedStream || currentIndex != trackedIndex) {
+            val external = trackedIndex != -1 && currentIndex != trackedIndex
             trackedStream = stream
             trackedIndex = currentIndex
+            val step = systemStep(stream)
+            val n = maxSteps(max, step)
+            if (stepPos < 0 || (external && step > 1)) {
+                // Re-anchor the step position to the real index (works on
+                // firmware where readback is live).
+                stepPos = (currentIndex.toDouble() / step).roundToInt().coerceIn(0, n)
+            }
         }
+    }
+
+    /**
+     * Net-zero probe of the system volume step: adjust up, read the delta,
+     * adjust back (down at the upper boundary). Volume ends unchanged.
+     */
+    private fun probeStep(stream: Int) {
+        val before = audioManager.getStreamVolume(stream)
+        audioManager.adjustStreamVolume(stream, AudioManager.ADJUST_RAISE, 0)
+        var delta = audioManager.getStreamVolume(stream) - before
+        if (delta == 0) {
+            audioManager.adjustStreamVolume(stream, AudioManager.ADJUST_LOWER, 0)
+            delta = before - audioManager.getStreamVolume(stream)
+        } else {
+            audioManager.adjustStreamVolume(stream, AudioManager.ADJUST_LOWER, 0)
+        }
+        learnedStep = if (delta > 0) delta else 1
+        learnedStepStream = stream
     }
 
     private fun adjustVolume(direction: Int) {
         val stream = router.resolveStream() // FR-4..FR-7
-        val maxValue = audioManager.getStreamMaxVolume(stream)
+        val max = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
-        syncIfNeeded(stream, maxValue, current)
+        syncIfNeeded(stream, max, current)
 
-        // Android-defined step: one index unit per press.
-        val target = (trackedIndex + direction).coerceIn(0, maxValue)
-        if (target != trackedIndex) {
-            audioManager.setStreamVolume(stream, target, 0)
-            trackedIndex = target
-        }
+        // Same system call the hardware keys use: the framework applies
+        // its own step, so our buttons match the system buttons exactly.
+        audioManager.adjustStreamVolume(
+            stream,
+            if (direction > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+            0
+        )
+        trackedIndex = audioManager.getStreamVolume(stream)
+        val n = maxSteps(max, systemStep(stream))
+        if (stepPos < 0) stepPos = 0
+        stepPos = (stepPos + direction).coerceIn(0, n)
         updateVolumeText()
     }
 
     private fun updateVolumeText() {
         val text = volumeText ?: return
         val stream = router.resolveStream()
-        val maxValue = audioManager.getStreamMaxVolume(stream)
+        val max = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
-        syncIfNeeded(stream, maxValue, current)
-        // Display the current level (index), e.g. 1, 2, 3, ...
-        text.text = getString(R.string.volume_percent, trackedIndex)
-
-        // FR-34: on level change show the big readout next to the buttons
-        // for 2 seconds; the small value between buttons is hidden meanwhile.
-        if (trackedIndex != lastShownLevel) {
-            val first = lastShownLevel == Int.MIN_VALUE
-            lastShownLevel = trackedIndex
-            if (!first) {
-                bigText?.text = text.text
-                bigText?.visibility = View.VISIBLE
-                text.visibility = View.GONE
-                handler.removeCallbacks(hideBigRunnable)
-                handler.postDelayed(hideBigRunnable, BIG_READOUT_MS)
-            }
-        }
+        syncIfNeeded(stream, max, current)
+        if (stepPos < 0) stepPos = 0
+        // Step number: 0, 1, 2, ... on the system step grid.
+        text.text = getString(R.string.volume_percent, stepPos)
     }
 
     //endregion
