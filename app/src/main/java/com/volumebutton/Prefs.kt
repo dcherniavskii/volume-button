@@ -9,10 +9,8 @@ import android.content.SharedPreferences
 class Prefs(context: Context) {
 
     companion object {
-        const val STEP_1 = 1
-        const val STEP_2 = 2
-        const val STEP_5 = 5
-        const val STEP_10 = 10
+        const val STEPS_10 = 10
+        const val STEPS_20 = 20
 
         const val SIZE_SMALL = 0
         const val SIZE_MEDIUM = 1
@@ -31,9 +29,10 @@ class Prefs(context: Context) {
         context.applicationContext.getSharedPreferences("volume_button_prefs", Context.MODE_PRIVATE)
 
     /** FR-18: volume step in percent of max (default 5%). */
-    var stepPercent: Int
-        get() = sp.getInt("step_percent", STEP_5)
-        set(value) = sp.edit().putInt("step_percent", value).apply()
+    /** Number of steps over the full volume range: 10 or 20 (log grid). */
+    var stepCount: Int
+        get() = sp.getInt("step_count", STEPS_10)
+        set(value) = sp.edit().putInt("step_count", value).apply()
 
     /** FR-20: button size preset (S/M/L). */
     var sizePreset: Int

@@ -557,25 +557,39 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
      */
     private var trackedStream = -1
     private var trackedIndex = -1
-    private var trackedPercent = 0f
+    private var trackedStep = 0
 
     /**
-     * Snap a raw percent to the nearest multiple of the configured step.
-     * Applied ONLY to changes made through the app's buttons — external
-     * changes (hardware keys, system slider) are displayed as-is.
+     * Log-perceptual mapping: step k (0..N) -> system index.
+     *
+     * Equal steps mean equal perceived loudness increments:
+     * index = max^(k/N) (geometric progression), step 0 stays mute.
+     * This replaces the old linear percent math, where low steps were
+     * too coarse and high steps too fine for human hearing.
      */
-    private fun quantize(percent: Float): Float {
-        val step = prefs.stepPercent.coerceAtLeast(1)
-        val snapped = (percent / step).roundToInt() * step
-        return snapped.toFloat().coerceIn(0f, 100f)
+    private fun indexForStep(step: Int, max: Int): Int {
+        if (max <= 0) return 0
+        if (step <= 0) return 0
+        val n = prefs.stepCount.coerceAtLeast(1)
+        val v = Math.pow(max.toDouble(), step.toDouble() / n.toDouble())
+        return Math.round(v).toInt().coerceIn(1, max)
+    }
+
+    /** Inverse mapping: system index -> nearest step on the log grid. */
+    private fun stepForIndex(index: Int, max: Int): Int {
+        if (max <= 0) return 0
+        if (index <= 0) return 0
+        val n = prefs.stepCount.coerceAtLeast(1)
+        val f = Math.log(index.toDouble()) / Math.log(max.toDouble())
+        return Math.round(f * n).toInt().coerceIn(0, n)
     }
 
     private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
         if (stream != trackedStream || currentIndex != trackedIndex) {
             trackedStream = stream
             trackedIndex = currentIndex
-            // No quantization here: show the real system value unchanged.
-            trackedPercent = if (max > 0) currentIndex * 100f / max else 0f
+            // External change: snap to the nearest step of the log grid.
+            trackedStep = stepForIndex(currentIndex, max)
         }
     }
 
@@ -585,13 +599,14 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
 
-        val newPercent = quantize(trackedPercent + direction * prefs.stepPercent)
-        val targetIndex = (newPercent / 100f * maxValue).roundToInt().coerceIn(0, maxValue)
+        val n = prefs.stepCount.coerceAtLeast(1)
+        val newStep = (trackedStep + direction).coerceIn(0, n)
+        val targetIndex = indexForStep(newStep, maxValue)
         if (targetIndex != trackedIndex) {
             audioManager.setStreamVolume(stream, targetIndex, 0)
             trackedIndex = targetIndex
         }
-        trackedPercent = newPercent
+        trackedStep = newStep
         updateVolumeText()
     }
 
@@ -601,7 +616,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val maxValue = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, maxValue, current)
-        text.text = getString(R.string.volume_percent, trackedPercent.roundToInt())
+        // Display percent = position on the step grid, not the absolute level:
+        // 10 steps -> +-10 per tap, 20 steps -> +-5 per tap.
+        val n = prefs.stepCount.coerceAtLeast(1)
+        text.text = getString(R.string.volume_percent, trackedStep * 100 / n)
     }
 
     //endregion

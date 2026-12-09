@@ -150,21 +150,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun setupStepGroup() {
         val group = findViewById<MaterialButtonToggleGroup>(R.id.group_step)
-        val index = when (prefs.stepPercent) {
-            Prefs.STEP_1 -> 0
-            Prefs.STEP_2 -> 1
-            Prefs.STEP_10 -> 3
-            else -> 2
-        }
-        group.check(group.getChildAt(index).id)
+        group.check(if (prefs.stepCount == Prefs.STEPS_20) R.id.btn_steps_20 else R.id.btn_steps_10)
         group.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
-            prefs.stepPercent = when (checkedId) {
-                R.id.btn_step_1 -> Prefs.STEP_1
-                R.id.btn_step_2 -> Prefs.STEP_2
-                R.id.btn_step_10 -> Prefs.STEP_10
-                else -> Prefs.STEP_5
-            }
+            prefs.stepCount = if (checkedId == R.id.btn_steps_20) Prefs.STEPS_20 else Prefs.STEPS_10
             applySettings()
         }
     }

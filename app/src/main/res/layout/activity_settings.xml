@@ -104,32 +104,18 @@
             app:selectionRequired="true">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_step_1"
+                android:id="@+id/btn_steps_10"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/step_1" />
+                android:text="@string/steps_count_10" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_step_2"
+                android:id="@+id/btn_steps_20"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/step_2" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_step_5"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/step_5" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_step_10"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/step_10" />
+                android:text="@string/steps_count_20" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <!-- Opacity (FR-21): preset values, step 20% -->

@@ -7,11 +7,9 @@
     <string name="permission_needed">Для отображения кнопок громкости поверх других приложений выдайте разрешение «Поверх других приложений».</string>
     <string name="grant_permission">Выдать разрешение</string>
 
-    <string name="step_title">Шаг громкости</string>
-    <string name="step_1">1%</string>
-    <string name="step_2">2%</string>
-    <string name="step_5">5%</string>
-    <string name="step_10">10%</string>
+    <string name="step_title">Шаги громкости</string>
+    <string name="steps_count_10">10 шагов</string>
+    <string name="steps_count_20">20 шагов</string>
 
     <string name="size_title">Размер кнопок</string>
     <string name="size_small">S</string>

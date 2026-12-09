@@ -7,11 +7,9 @@
     <string name="permission_needed">To show volume buttons over other apps, grant the \"Display over other apps\" permission.</string>
     <string name="grant_permission">Grant permission</string>
 
-    <string name="step_title">Volume step</string>
-    <string name="step_1">1%</string>
-    <string name="step_2">2%</string>
-    <string name="step_5">5%</string>
-    <string name="step_10">10%</string>
+    <string name="step_title">Volume steps</string>
+    <string name="steps_count_10">10 steps</string>
+    <string name="steps_count_20">20 steps</string>
 
     <string name="size_title">Button size</string>
     <string name="size_small">S</string>
