@@ -116,9 +116,21 @@ class AudioRouter(private val context: Context) {
         this.listener = listener
     }
 
-    /** FR-4: currently resolved target stream. FR-6: call wins over media. */
+    /** FR-4: currently resolved target stream. FR-6: call wins over media.
+     *
+     *  The call grace is evaluated against the current time on every call,
+     *  so it expires reliably even when no further playback-config callback
+     *  arrives after the call (a VoIP app like Teams/WhatsApp goes idle and
+     *  fires no events). Previously the stored [playbackHeld] flag cleared
+     *  only on the next callback, which could pin the target to
+     *  STREAM_VOICE_CALL for an unbounded time after a call — media volume
+     *  then looked "dead" until some unrelated playback event happened to
+     *  fire. Now the stream returns to STREAM_MUSIC as soon as the grace
+     *  window passes with no active call / call mode. */
     fun resolveStream(): Int {
-        val inCall = callActive || playbackHeld || modeActive
+        val now = android.os.SystemClock.elapsedRealtime()
+        val voiceCallActive = playbackCallActive || now < playbackHoldUntil
+        val inCall = callActive || voiceCallActive || modeActive
         return if (inCall) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
     }
 
