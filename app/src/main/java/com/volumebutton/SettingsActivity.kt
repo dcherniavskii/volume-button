@@ -37,6 +37,7 @@ class SettingsActivity : AppCompatActivity() {
         setupOrientationGroup()
         setupShapeGroup()
         setupShowText()
+        setupLogKeys()
         setupAutoStart()
         setupBatterySection()
         setupEnabled()
@@ -239,6 +240,14 @@ class SettingsActivity : AppCompatActivity() {
         switch.setOnCheckedChangeListener { _, checked ->
             prefs.showText = checked
             applySettings()
+        }
+    }
+
+    private fun setupLogKeys() {
+        val switch = findViewById<MaterialSwitch>(R.id.switch_log_keys)
+        switch.isChecked = prefs.logPhysicalKeys
+        switch.setOnCheckedChangeListener { _, checked ->
+            prefs.logPhysicalKeys = checked
         }
     }
 

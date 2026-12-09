@@ -47,6 +47,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
+        private const val LOG_PHYS_SYNC_INTERVAL_MS = 250L
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -141,11 +142,31 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             val stream = router.resolveStream()
             val maxValue = audioManager.getStreamMaxVolume(stream)
             val current = audioManager.getStreamVolume(stream)
-            if (stream != trackedStream || current != trackedIndex) {
+            if (stream != trackedStream) {
                 syncIfNeeded(stream, maxValue, current)
                 updateVolumeText()
+            } else if (current != trackedIndex) {
+                if (prefs.logPhysicalKeys) {
+                    // External change (hardware keys / system slider): convert
+                    // it into the next/previous step of the log grid in the
+                    // same direction, so physical keys feel logarithmic too.
+                    val direction = if (current > trackedIndex) 1 else -1
+                    val n = prefs.stepCount.coerceAtLeast(1)
+                    val newStep = (trackedStep + direction).coerceIn(0, n)
+                    val target = indexForStep(newStep, maxValue)
+                    if (target != trackedIndex) {
+                        audioManager.setStreamVolume(stream, target, 0)
+                        trackedIndex = target
+                    }
+                    trackedStep = newStep
+                } else {
+                    syncIfNeeded(stream, maxValue, current)
+                }
+                updateVolumeText()
             }
-            handler.postDelayed(this, VOLUME_SYNC_INTERVAL_MS)
+            val interval =
+                if (prefs.logPhysicalKeys) LOG_PHYS_SYNC_INTERVAL_MS else VOLUME_SYNC_INTERVAL_MS
+            handler.postDelayed(this, interval)
         }
     }
 

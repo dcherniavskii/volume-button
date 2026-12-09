@@ -29,6 +29,11 @@ class Prefs(context: Context) {
         context.applicationContext.getSharedPreferences("volume_button_prefs", Context.MODE_PRIVATE)
 
     /** FR-18: volume step in percent of max (default 5%). */
+    /** Correct hardware-key volume changes to the log step grid. */
+    var logPhysicalKeys: Boolean
+        get() = sp.getBoolean("log_physical_keys", false)
+        set(value) = sp.edit().putBoolean("log_physical_keys", value).apply()
+
     /** Number of steps over the full volume range: 10 or 20 (log grid). */
     var stepCount: Int
         get() = sp.getInt("step_count", STEPS_10)

@@ -40,6 +40,10 @@
     <string name="autostart_switch">Enabled</string>
     <string name="autostart_disabled_hint">The overlay will not start automatically after reboot.</string>
 
+    <string name="logkeys_title">Logarithmic hardware keys</string>
+    <string name="logkeys_description">Convert physical volume key presses to the same log step grid as the on-screen buttons.</string>
+    <string name="logkeys_switch">Enabled</string>
+
     <string name="enabled_title">Enabled</string>
     <string name="enabled_description">Show the on-screen volume control buttons.</string>
     <string name="enabled_switch">Enabled</string>

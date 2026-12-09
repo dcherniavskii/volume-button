@@ -292,6 +292,28 @@
             android:layout_marginTop="8dp"
             android:text="@string/show_text_switch" />
 
+        <!-- Logarithmic hardware keys correction -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/logkeys_title"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/logkeys_description"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_log_keys"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/logkeys_switch" />
+
         <!-- Battery & autostart (MIUI/HyperOS resilience) -->
         <TextView
             android:layout_width="wrap_content"
