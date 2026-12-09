@@ -46,6 +46,18 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         setupPermissionBanner()
         updateAutostartAvailability()
+        startOverlayIfEnabled()
+    }
+
+    /**
+     * If the master switch is on and the overlay permission is granted but
+     * the service is not running (e.g. the switch was flipped before the
+     * permission was granted, or MIUI killed the process), start it now.
+     */
+    private fun startOverlayIfEnabled() {
+        if (prefs.enabled && Settings.canDrawOverlays(this) && !OverlayService.isRunning) {
+            OverlayService.start(this)
+        }
     }
 
     private fun setupBatterySection() {
@@ -110,7 +122,10 @@ class SettingsActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Refresh the permission banner whenever the screen returns to the app.
-        if (hasFocus) setupPermissionBanner()
+        if (hasFocus) {
+            setupPermissionBanner()
+            startOverlayIfEnabled()
+        }
     }
 
     private fun setupPermissionBanner() {
