@@ -147,10 +147,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private val volumeSyncRunnable = object : Runnable {
         override fun run() {
             val stream = router.resolveStream()
-            val maxValue = audioManager.getStreamMaxVolume(stream)
             val current = audioManager.getStreamVolume(stream)
             if (stream != trackedStream || current != trackedIndex) {
-                syncIfNeeded(stream, maxValue, current)
+                syncIfNeeded(stream, current)
                 updateVolumeText()
             }
             handler.postDelayed(this, VOLUME_SYNC_INTERVAL_MS)
@@ -559,35 +558,33 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
 
     /**
      * Tracked stream/index state for sync with external changes, plus the
-     * displayed step counter. The step magnitude comes from the device
-     * (probeStep learns it via the same AudioManager call hardware keys
-     * use) — no hardcoded values. The counter keeps working on firmware
-     * where the volume readback is decoupled from the real state (MIUI).
+     * displayed volume index (shown as a percent of the stream maximum).
+     * The step magnitude comes from the device (probeStep learns it via the
+     * same AudioManager call hardware keys use) — no hardcoded values.
+     * [shownIndex] keeps working on firmware where the volume readback is
+     * decoupled from the real state (MIUI): there it is advanced internally
+     * by one system step per press instead of following the stale readback.
      */
     private var trackedStream = -1
     private var trackedIndex = -1
-    private var stepPos = -1
+    private var shownIndex = -1
 
     private fun systemStep(stream: Int): Int {
         if (learnedStepStream != stream) probeStep(stream)
         return if (learnedStep > 0) learnedStep else 1
     }
 
-    private fun maxSteps(max: Int, step: Int): Int =
-        max(1, (max.toDouble() / step).roundToInt())
-
-    private fun syncIfNeeded(stream: Int, max: Int, currentIndex: Int) {
+    private fun syncIfNeeded(stream: Int, currentIndex: Int) {
+        // The system readback changed (external volume change) or the target
+        // stream switched (MUSIC <-> VOICE_CALL around a call): the displayed
+        // value must follow the new stream's system index. On firmware with
+        // decoupled readback the readback never changes, so this never fires
+        // and the internal [shownIndex] (advanced per press) stays
+        // authoritative.
         if (stream != trackedStream || currentIndex != trackedIndex) {
-            val external = trackedIndex != -1 && currentIndex != trackedIndex
             trackedStream = stream
             trackedIndex = currentIndex
-            val step = systemStep(stream)
-            val n = maxSteps(max, step)
-            if (stepPos < 0 || (external && step > 1)) {
-                // Re-anchor the step position to the real index (works on
-                // firmware where readback is live).
-                stepPos = (currentIndex.toDouble() / step).roundToInt().coerceIn(0, n)
-            }
+            shownIndex = currentIndex
         }
     }
 
@@ -613,11 +610,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val stream = router.resolveStream() // FR-4..FR-7
         val max = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
-        syncIfNeeded(stream, max, current)
-
-        val step = systemStep(stream)
-        val n = maxSteps(max, step)
-        if (stepPos < 0) stepPos = 0
+        syncIfNeeded(stream, current)
 
         // Snap to the system step grid. When the volume sits exactly on a
         // grid point, step with the same AudioManager.adjustStreamVolume()
@@ -626,6 +619,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         // slider (19 with step 10) — move to the nearest grid point in the
         // press direction, so the result is always a multiple of the step
         // (19 + -> 30, not 29).
+        val step = systemStep(stream)
         val gridPos = (current.toDouble() / step).roundToInt()
         if (gridPos * step == current) {
             audioManager.adjustStreamVolume(
@@ -633,13 +627,23 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
                 if (direction > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
                 0
             )
-            stepPos = (stepPos + direction).coerceIn(0, n)
         } else {
             val target = ((gridPos + direction) * step).coerceIn(0, max)
             audioManager.setStreamVolume(stream, target, 0)
-            stepPos = (target.toDouble() / step).roundToInt().coerceIn(0, n)
         }
-        trackedIndex = audioManager.getStreamVolume(stream)
+
+        // Update the displayed index. When the readback reflects the change
+        // (normal firmware) use it directly; when it does not move (readback
+        // decoupled from the real state, or a min/max boundary) advance the
+        // internal estimate by one system step so the value still moves.
+        val readback = audioManager.getStreamVolume(stream)
+        trackedIndex = readback
+        val base = if (shownIndex < 0) current else shownIndex
+        shownIndex = if (readback != current) {
+            readback
+        } else {
+            (base + direction * step).coerceIn(0, max)
+        }
         updateVolumeText()
     }
 
@@ -648,10 +652,12 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         val stream = router.resolveStream()
         val max = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
-        syncIfNeeded(stream, max, current)
-        if (stepPos < 0) stepPos = 0
-        // Step number: 0, 1, 2, ... on the system step grid.
-        text.text = getString(R.string.volume_percent, stepPos)
+        syncIfNeeded(stream, current)
+        if (shownIndex < 0) shownIndex = current
+        // Volume as a percent of the stream maximum — one scale for every
+        // device and every stream (music, call): round(index / max * 100).
+        val percent = if (max > 0) ((shownIndex.toDouble() * 100) / max).roundToInt() else 0
+        text.text = getString(R.string.volume_percent, percent)
     }
 
     //endregion

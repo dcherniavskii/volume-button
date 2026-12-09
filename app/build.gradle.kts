@@ -23,8 +23,8 @@ android {
         applicationId = "com.dcherniavskii.floatingvolumebuttons"
         minSdk = 29
         targetSdk = 34
-        versionCode = 27
-        versionName = "2.1.1"
+        versionCode = 28
+        versionName = "2.2.0"
     }
 
     // Release signing: keystore path & passwords are read from local.properties
