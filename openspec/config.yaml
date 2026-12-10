@@ -1,0 +1,31 @@
+schema: spec-driven
+
+context: |
+  Project: Floating Volume Buttons — an Android tablet app (minSdk 29,
+  targetSdk 34) with on-screen volume +/− buttons and a live volume
+  percentage shown as a floating overlay, with automatic audio-stream
+  routing (call vs media).
+  Language: English
+  All artifacts must be written in English.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

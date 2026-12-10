@@ -1,93 +1,31 @@
-# Floating Volume Buttons (Плавающие кнопки громкости)
+# Floating Volume Buttons
 
-Android-приложение для планшетов (Android 10+, API 29+): наэкранные кнопки
-регулировки громкости **«+» / «−»** поверх любых приложений с минимальной
-кастомизацией.
+An Android app for tablets (Android 10+) that puts on-screen volume +/−
+buttons with a live volume percentage over any app — a quick alternative to
+hardware buttons and the system slider.
 
-Полное техническое задание: [docs/TZ.md](docs/TZ.md) (ред. 5).
+## What it does
 
-## Возможности
+- Floating overlay: volume +/− buttons and a live percentage; tap = one
+  system step, hold = continuous adjust, drag = reposition (position is
+  saved).
+- Smart audio routing: media volume normally, call volume during an active
+  call.
+- Settings: master on/off switch, button size, shape, opacity and layout,
+  value visibility, autostart after reboot.
+- Light/dark themes follow the system; interface in Russian and English.
 
-- Плавающий оверлей: две кнопки «Громкость +» / «Громкость −» и **процент
-  громкости** (0–100%) между ними — единая шкала для всех устройств и потоков.
-- Тап по кнопке — один **системный шаг** громкости (тот же вызов
-  `AudioManager.adjustStreamVolume()`, что у аппаратных кнопок; величина шага
-  изучается в рантайме, захардкоженных значений нет); если громкость «между
-  делениями» (выставлена слайдером), кнопка выравнивает её к ближайшему
-  кратному шагу значению (при шаге 10: 19 → 30, а не 29); удержание —
-  непрерывная регулировка; перетаскивание за кнопку или за значение —
-  перемещение оверлея (позиция сохраняется).
-- Умственная маршрутизация аудиопотока: мультимедиа → `STREAM_MUSIC`,
-  активный разговор → `STREAM_VOICE_CALL` (приоритет у разговора).
-- Мастер-переключатель «Включено» (default выкл): включение требует разрешения
-  «Поверх других приложений»; при возврате в приложение оверлей
-  автозапускается, если включён и разрешение выдано.
-- Кастомизация:
-  - размер кнопок S / M / L (иконки и шрифт масштабируются вместе с кнопкой);
-  - прозрачность оверлея: пресеты 20–100%;
-  - форма кнопок: круглые или скруглённые (HyperOS-стиль);
-  - расположение кнопок: горизонтально или вертикально;
-  - показ/скрытие номера шага между кнопками.
-- Автозапуск оверлея после перезагрузки устройства (default выкл).
-- Тёмная/светлая темы — автоматически следуют системной настройке (DayNight);
-  в обеих темах тёмная подложка кнопок и светлые иконки/текст.
-- Локализация: русский и английский.
+## Specification
 
-## Сборка
+The full behavior specification lives in [`openspec/`](openspec/) and is
+managed with the OpenSpec workflow (spec-driven): baseline specs —
+`openspec/specs/`, changes in progress — `openspec/changes/`. The former
+technical assignment (`docs/TZ.md`) was removed — `openspec/` is the single
+source of truth for behavior.
 
-Требования: Android Studio (актуальной версии) или JDK 17 + Android SDK 34.
+## Verified on
 
-```bash
-./gradlew assembleDebug
-```
+- Xiaomi Pad 5 (MIUI/HyperOS)
+- Xiaomi Pad 6 (Android 15)
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`
-
-Установка на устройство (на MIUI/HyperOS `adb install` блокируется прошивкой):
-
-```bash
-adb push app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/vb.apk
-adb shell pm install -r -g /data/local/tmp/vb.apk
-adb shell rm /data/local/tmp/vb.apk
-```
-
-## Разрешения
-
-| Разрешение | Назначение |
-|---|---|
-| `SYSTEM_ALERT_WINDOW` | оверлей поверх приложений |
-| `MODIFY_AUDIO_SETTINGS` | управление громкостью |
-| `READ_PHONE_STATE` | определение активного звонка |
-| `RECEIVE_BOOT_COMPLETED` | автозапуск после перезагрузки |
-| `POST_NOTIFICATIONS` | уведомление foreground-сервиса (API 33+) |
-
-При первом запуске приложение попросит разрешение «Поверх других приложений».
-
-## Структура
-
-```
-app/src/main/java/com/volumebutton/
-├── OverlayService.kt   # foreground-сервис: оверлей, кнопки, drag, значение, resync
-├── AudioRouter.kt      # определение активного аудиопотока (звонок/медиа)
-├── SettingsActivity.kt # экран настроек (Включено, автозапуск, размер,
-│                       #   прозрачность, форма, расположение, показ значения)
-├── BootReceiver.kt     # автозапуск после BOOT_COMPLETED
-└── Prefs.kt            # хранение настроек (SharedPreferences)
-```
-
-## Из known-ограничения
-
-- На отдельных сборках MIUI чтение громкости разъединено с реальным состоянием:
-  probe/внешняя синхронизация видят дельту 0; отображаемый процент ведётся
-  внутренним счётчиком нажатий, фактическая громкость меняется системным вызовом.
-
-## Релизы
-
-APK в GitHub Releases публикуется под узнаваемым именем
-`FloatingVolumeButtons-<version>-release.apk` (имя задаётся при загрузке
-ассета через API; артефакт сборки — `app-release.apk`).
-
-## Проверено на устройствах
-
-- Xiaomi Pad 5 (22081281AC, MIUI/HyperOS);
-- Xiaomi Pad 6 (2307BRPDCC, Android 15).
+Build and installation instructions: see `AGENTS.md`.
