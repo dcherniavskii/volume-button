@@ -31,6 +31,9 @@
     <string name="show_text_title">Volume value</string>
     <string name="show_text_description">Show the current volume value between the buttons.</string>
     <string name="show_text_switch">Enabled</string>
+    <string name="large_indicator_title">Large volume digits</string>
+    <string name="large_indicator_description">Show large volume digits next to the buttons when the volume changes.</string>
+    <string name="large_indicator_switch">Enabled</string>
 
     <string name="autostart_title">Start after reboot</string>
     <string name="autostart_description">Automatically restore the volume overlay after the device restarts.</string>

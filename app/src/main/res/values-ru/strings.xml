@@ -31,6 +31,9 @@
     <string name="show_text_title">Значение громкости</string>
     <string name="show_text_description">Показывать текущее значение громкости между кнопками.</string>
     <string name="show_text_switch">Включено</string>
+    <string name="large_indicator_title">Большие цифры громкости</string>
+    <string name="large_indicator_description">Показывать крупные цифры громкости рядом с кнопками при изменении громкости.</string>
+    <string name="large_indicator_switch">Включено</string>
 
     <string name="autostart_title">Запуск после перезагрузки</string>
     <string name="autostart_description">Автоматически восстанавливать оверлей с кнопками громкости после перезагрузки устройства.</string>

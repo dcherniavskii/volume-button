@@ -47,6 +47,8 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val LONG_PRESS_DELAY_MS = 400L
         private const val DRAG_THRESHOLD_DP = 8
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
+        private const val INDICATOR_HIDE_DELAY_MS = 2000L // hide ~2 s after the last app-initiated change
+        private const val INDICATOR_MARGIN_DP = 16
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -110,6 +112,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private var btnMinus: ImageButton? = null
     private var volumeText: TextView? = null
 
+    /** Transient large volume digits next to the overlay; shown on
+     *  app-initiated volume changes only. */
+    private var indicatorView: TextView? = null
+
     /**
      * System volume step, learned at runtime from AudioManager (the same API
      * hardware keys use) — no hardcoded values. Net-zero probe: raise then
@@ -155,6 +161,9 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             handler.postDelayed(this, VOLUME_SYNC_INTERVAL_MS)
         }
     }
+
+    /** Hides the large indicator a few seconds after the last app-initiated change. */
+    private val hideIndicatorRunnable = Runnable { hideLargeIndicator() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -225,6 +234,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             runCatching { windowManager.removeViewImmediate(it) }
         }
         overlayView = null
+        hideLargeIndicator()
         handler.removeCallbacks(repeatRunnable)
         repeatDirection = 0
     }
@@ -349,6 +359,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             // Overlay windows require updateViewLayout — assigning layoutParams alone
             // does not move a WindowManager-managed view.
             runCatching { windowManager.updateViewLayout(view, lp) }
+            moveIndicatorWithOverlay()
         }
         return isDragging
     }
@@ -645,19 +656,157 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             (base + direction * step).coerceIn(0, max)
         }
         updateVolumeText()
+        showLargeIndicator()
     }
 
-    private fun updateVolumeText() {
-        val text = volumeText ?: return
+    /** Current displayed volume as a percent of the stream maximum — one
+     *  scale for every device and every stream (music, call):
+     *  round(index / max * 100). Shared by the label and the large indicator. */
+    private fun currentPercent(): Int {
         val stream = router.resolveStream()
         val max = audioManager.getStreamMaxVolume(stream)
         val current = audioManager.getStreamVolume(stream)
         syncIfNeeded(stream, current)
         if (shownIndex < 0) shownIndex = current
-        // Volume as a percent of the stream maximum — one scale for every
-        // device and every stream (music, call): round(index / max * 100).
-        val percent = if (max > 0) ((shownIndex.toDouble() * 100) / max).roundToInt() else 0
-        text.text = getString(R.string.volume_percent, percent)
+        return if (max > 0) ((shownIndex.toDouble() * 100) / max).roundToInt() else 0
+    }
+
+    private fun updateVolumeText() {
+        val text = volumeText ?: return
+        text.text = getString(R.string.volume_percent, currentPercent())
+    }
+
+    //endregion
+
+    //region Large indicator
+
+    /**
+     * Transient large volume digits next to the overlay, shown on
+     * app-initiated volume changes (tap / long press) and hidden a few
+     * seconds after the last one. A separate non-touchable window keeps the
+     * buttons from shifting; opacity matches the buttons (overlay opacity).
+     */
+    private fun showLargeIndicator() {
+        if (!prefs.showLargeIndicator) return
+        val overlay = overlayView ?: return
+        val view = indicatorView ?: (LayoutInflater.from(this)
+            .inflate(R.layout.overlay_indicator, null) as TextView).also { indicatorView = it }
+        // Digit size follows the button size preset (S/M/L), like the value font.
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, indicatorTextSizeSp())
+        view.text = getString(R.string.volume_percent, currentPercent())
+        val params = buildIndicatorParams(view, overlay)
+        runCatching {
+            if (view.isAttachedToWindow) windowManager.updateViewLayout(view, params)
+            else windowManager.addView(view, params)
+        }
+        handler.removeCallbacks(hideIndicatorRunnable)
+        handler.postDelayed(hideIndicatorRunnable, INDICATOR_HIDE_DELAY_MS)
+    }
+
+    private fun hideLargeIndicator() {
+        handler.removeCallbacks(hideIndicatorRunnable)
+        val view = indicatorView ?: return
+        if (view.isAttachedToWindow) {
+            runCatching { windowManager.removeViewImmediate(view) }
+        }
+    }
+
+    /** Large indicator digit size follows the button size preset (S/M/L),
+     *  mirroring the value font scaling. */
+    private fun indicatorTextSizeSp(): Float = when (prefs.sizePreset) {
+        Prefs.SIZE_SMALL -> 36f
+        Prefs.SIZE_LARGE -> 60f
+        else -> 48f
+    }
+
+    /**
+     * Digits beside the buttons: vertical layout — left screen half puts
+     * them to the right, right half puts them to the left; horizontal layout
+     * — top half puts them below, bottom half puts them above. The side is
+     * recomputed on every show, so dragging to the other half flips it.
+     * The window has a fixed size (width of the widest readout, "100%",
+     * text centered inside), so the digits never move while the volume
+     * changes; positions are clamped to the screen bounds.
+     */
+    private fun buildIndicatorParams(view: TextView, overlay: View): WindowManager.LayoutParams {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+
+        // Fixed footprint: a variable text width would shift a wrap-content
+        // window and make the digits jump left/right on every step.
+        view.gravity = Gravity.CENTER
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val shadowPad = 8 // px buffer so the halo shadow is not clipped at window edges
+        val fixedW = max(
+            1,
+            view.paint.measureText(getString(R.string.volume_percent, 100)).roundToInt()
+        ) + 2 * shadowPad
+        val fixedH = max(1, view.measuredHeight) + 2 * shadowPad
+
+        val lp = WindowManager.LayoutParams(
+            fixedW,
+            fixedH,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        lp.gravity = Gravity.TOP or Gravity.START
+        // Same opacity as the buttons: the overlay opacity setting applies.
+        lp.alpha = prefs.opacity.coerceIn(20, 100) / 100f
+
+        applyIndicatorPosition(lp, overlay)
+        return lp
+    }
+
+    /**
+     * Placement of the indicator window (fixed size lp.width × lp.height)
+     * relative to the overlay: vertical layout — left screen half puts the
+     * digits to the right, right half to the left; horizontal layout — top
+     * half puts them below, bottom half above. Clamped to screen bounds.
+     * Shared by show and drag-follow so both use identical math.
+     */
+    private fun applyIndicatorPosition(lp: WindowManager.LayoutParams, overlay: View) {
+        val metrics = resources.displayMetrics
+        val overlayLp = overlay.layoutParams as? WindowManager.LayoutParams
+        val ox = overlayLp?.x ?: 0
+        val oy = overlayLp?.y ?: 0
+        val ow = max(1, overlay.width)
+        val oh = max(1, overlay.height)
+        val margin = (INDICATOR_MARGIN_DP * metrics.density).roundToInt()
+        val iw = lp.width
+        val ih = lp.height
+
+        var x: Int
+        var y: Int
+        if (prefs.orientation == Prefs.ORIENTATION_VERTICAL) {
+            val leftHalf = ox + ow / 2 < metrics.widthPixels / 2
+            x = if (leftHalf) ox + ow + margin else ox - iw - margin
+            y = oy + oh / 2 - ih / 2
+        } else {
+            val topHalf = oy + oh / 2 < metrics.heightPixels / 2
+            y = if (topHalf) oy + oh + margin else oy - ih - margin
+            x = ox + ow / 2 - iw / 2
+        }
+        lp.x = x.coerceIn(0, max(0, metrics.widthPixels - iw))
+        lp.y = y.coerceIn(0, max(0, metrics.heightPixels - ih))
+    }
+
+    /** Keeps the large digits beside the overlay while it is dragged. */
+    private fun moveIndicatorWithOverlay() {
+        val overlay = overlayView ?: return
+        val indicator = indicatorView ?: return
+        if (!indicator.isAttachedToWindow) return
+        val lp = indicator.layoutParams as? WindowManager.LayoutParams ?: return
+        applyIndicatorPosition(lp, overlay)
+        runCatching { windowManager.updateViewLayout(indicator, lp) }
     }
 
     //endregion

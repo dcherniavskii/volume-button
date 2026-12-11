@@ -20,11 +20,12 @@ android {
     defaultConfig {
         // Unique application identifier (changed from com.volumebutton in 2.0.0:
         // the old id was too generic; on-device the app is a separate install).
-        applicationId = "com.dcherniavskii.floatingvolumebuttons"
+        // 2.3.0: dcherniavskii -> dch (separate install on device again).
+        applicationId = "com.dch.floatingvolumebuttons"
         minSdk = 29
         targetSdk = 34
-        versionCode = 28
-        versionName = "2.2.0"
+        versionCode = 29
+        versionName = "2.3.0"
     }
 
     // Release signing: keystore path & passwords are read from local.properties

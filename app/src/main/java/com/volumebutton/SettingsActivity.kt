@@ -36,6 +36,7 @@ class SettingsActivity : AppCompatActivity() {
         setupOrientationGroup()
         setupShapeGroup()
         setupShowText()
+        setupLargeIndicator()
         setupAutoStart()
         setupBatterySection()
         setupEnabled()
@@ -243,6 +244,16 @@ class SettingsActivity : AppCompatActivity() {
         switch.setOnCheckedChangeListener { _, checked ->
             prefs.showText = checked
             applySettings()
+        }
+    }
+
+    private fun setupLargeIndicator() {
+        val switch = findViewById<MaterialSwitch>(R.id.switch_large_indicator)
+        switch.isChecked = prefs.showLargeIndicator
+        // No overlay rebuild needed: the large indicator is transient and
+        // checks the setting when it shows.
+        switch.setOnCheckedChangeListener { _, checked ->
+            prefs.showLargeIndicator = checked
         }
     }
 

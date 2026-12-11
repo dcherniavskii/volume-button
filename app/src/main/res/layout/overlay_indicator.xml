@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transient large volume digits shown next to the overlay on
+     app-initiated volume changes. The text size follows the button size
+     preset and the window opacity is applied in code (same as the buttons);
+     the text style mirrors the small value label. The window has a fixed
+     size (widest readout, "100%", text centered) so the digits never move
+     while the volume changes. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/text_indicator"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/on_overlay"
+    android:textStyle="bold"
+    android:shadowColor="@color/overlay_text_shadow"
+    android:shadowDx="0"
+    android:shadowDy="0"
+    android:shadowRadius="6" />

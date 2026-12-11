@@ -39,9 +39,13 @@ app/src/main/java/com/volumebutton/
 
 ## Build and installation
 
-- Build: `./gradlew assembleDebug` (JDK 17, Android SDK 34).
+- Build: `./gradlew assembleDebug` (JDK 17, Android SDK 34). If `java` is not
+  on PATH: `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`.
 - Installing on devices (MIUI/HyperOS blocks `adb install`):
   `adb push <apk> /data/local/tmp/vb.apk && adb shell pm install -r -g /data/local/tmp/vb.apk`.
+- If `pm install` fails with `INSTALL_FAILED_USER_RESTRICTED` on MIUI: enable
+  "Install via USB" and "USB debugging (security settings)" in the device's
+  Developer options (a Mi account may be required), then retry.
 - Crash check after installation: `adb logcat -d -b crash`.
 
 ## Releases
