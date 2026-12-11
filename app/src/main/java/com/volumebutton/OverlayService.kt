@@ -49,6 +49,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
         private const val INDICATOR_HIDE_DELAY_MS = 2000L // hide ~2 s after the last app-initiated change
         private const val INDICATOR_MARGIN_DP = 16
+        private const val ANIM_IN_MS = 220L
+        private const val ANIM_OUT_MS = 200L
+        private const val ANIM_SCALE_IN = 0.8f
+        private const val ANIM_SCALE_OUT = 0.92f
 
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
@@ -192,7 +196,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         when (intent?.action) {
             ACTION_APPLY -> rebuildOverlay()
             ACTION_STOP -> {
-                stopSelf()
+                dismissOverlayWithAnimation()
                 return START_NOT_STICKY
             }
             else -> {
@@ -217,7 +221,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     private fun rebuildOverlay() {
         val params = overlayView?.layoutParams as? WindowManager.LayoutParams
         removeOverlay()
-        buildOverlay()
+        buildOverlay(animate = false)
         // Keep position across rebuilds.
         val view = overlayView
         if (params != null && view != null) {
@@ -234,12 +238,35 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             runCatching { windowManager.removeViewImmediate(it) }
         }
         overlayView = null
-        hideLargeIndicator()
+        removeLargeIndicatorNow()
         handler.removeCallbacks(repeatRunnable)
         repeatDirection = 0
     }
 
-    private fun buildOverlay() {
+    /** Master-switch off: iOS-style fade-out + slight scale-down, then
+     *  remove the window and stop the service. */
+    private fun dismissOverlayWithAnimation() {
+        val view = overlayView
+        if (view == null || !view.isAttachedToWindow) {
+            stopSelf()
+            return
+        }
+        isOverlayVisible = false
+        view.animate().cancel()
+        view.animate()
+            .alpha(0f)
+            .scaleX(ANIM_SCALE_OUT)
+            .scaleY(ANIM_SCALE_OUT)
+            .setDuration(ANIM_OUT_MS)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+            .withEndAction {
+                removeOverlay()
+                stopSelf()
+            }
+            .start()
+    }
+
+    private fun buildOverlay(animate: Boolean = true) {
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return
@@ -263,8 +290,26 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         applyCustomization(view)
         updateVolumeText()
 
+        if (animate) {
+            // iOS-style appearance: hidden state before addView — no
+            // first-frame flash. The default pivot is the view center.
+            view.alpha = 0f
+            view.scaleX = ANIM_SCALE_IN
+            view.scaleY = ANIM_SCALE_IN
+        }
         windowManager.addView(view, buildLayoutParams(view))
         isOverlayVisible = true
+        if (animate) {
+            // Fade in to the configured overlay opacity (applyCustomization
+            // sets the same value on the view).
+            view.animate()
+                .alpha(prefs.opacity.coerceIn(20, 100) / 100f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(ANIM_IN_MS)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+                .start()
+        }
     }
 
     /**
@@ -695,17 +740,66 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, indicatorTextSizeSp())
         view.text = getString(R.string.volume_percent, currentPercent())
         val params = buildIndicatorParams(view, overlay)
+        // Scale around the window center so the digits never shift position.
+        view.pivotX = params.width / 2f
+        view.pivotY = params.height / 2f
         runCatching {
-            if (view.isAttachedToWindow) windowManager.updateViewLayout(view, params)
-            else windowManager.addView(view, params)
+            if (view.isAttachedToWindow) {
+                windowManager.updateViewLayout(view, params)
+                // A volume change during the hide animation smoothly restores
+                // the digits; on a fully visible view this is a no-op.
+                view.animate().cancel()
+                view.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(ANIM_IN_MS)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+            } else {
+                // Set the hidden state before addView — no first-frame flash.
+                view.alpha = 0f
+                view.scaleX = ANIM_SCALE_IN
+                view.scaleY = ANIM_SCALE_IN
+                windowManager.addView(view, params)
+                view.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(ANIM_IN_MS)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+                    .start()
+            }
         }
         handler.removeCallbacks(hideIndicatorRunnable)
         handler.postDelayed(hideIndicatorRunnable, INDICATOR_HIDE_DELAY_MS)
     }
 
+    /** Timer path: iOS-style fade-out + slight scale-down, then removal. */
     private fun hideLargeIndicator() {
         handler.removeCallbacks(hideIndicatorRunnable)
         val view = indicatorView ?: return
+        if (!view.isAttachedToWindow) return
+        view.animate().cancel()
+        view.animate()
+            .alpha(0f)
+            .scaleX(ANIM_SCALE_OUT)
+            .scaleY(ANIM_SCALE_OUT)
+            .setDuration(ANIM_OUT_MS)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+            .withEndAction {
+                if (view.isAttachedToWindow) {
+                    runCatching { windowManager.removeViewImmediate(view) }
+                }
+            }
+            .start()
+    }
+
+    /** Rebuild/destroy path: remove immediately, no animation. */
+    private fun removeLargeIndicatorNow() {
+        handler.removeCallbacks(hideIndicatorRunnable)
+        val view = indicatorView ?: return
+        view.animate().cancel()
         if (view.isAttachedToWindow) {
             runCatching { windowManager.removeViewImmediate(view) }
         }

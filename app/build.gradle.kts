@@ -24,8 +24,8 @@ android {
         applicationId = "com.dch.floatingvolumebuttons"
         minSdk = 29
         targetSdk = 34
-        versionCode = 29
-        versionName = "2.3.0"
+        versionCode = 30
+        versionName = "2.4.0"
     }
 
     // Release signing: keystore path & passwords are read from local.properties
