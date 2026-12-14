@@ -49,6 +49,7 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         private const val VOLUME_SYNC_INTERVAL_MS = 500L
         private const val INDICATOR_HIDE_DELAY_MS = 2000L // hide ~2 s after the last app-initiated change
         private const val INDICATOR_MARGIN_DP = 16
+        private const val INDICATOR_SWIPE_STEP_DP = 16 // one volume step per ~16 dp of swipe over the digits
         private const val ANIM_IN_MS = 220L
         private const val ANIM_OUT_MS = 200L
         private const val ANIM_SCALE_IN = 0.8f
@@ -728,14 +729,19 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
     /**
      * Transient large volume digits next to the overlay, shown on
      * app-initiated volume changes (tap / long press) and hidden a few
-     * seconds after the last one. A separate non-touchable window keeps the
-     * buttons from shifting; opacity matches the buttons (overlay opacity).
+     * seconds after the last one. A separate window keeps the digits from
+     * shifting the buttons; opacity matches the buttons (overlay opacity).
+     * While shown the window is touchable — swiping over the digits adjusts
+     * the volume (see [setupIndicatorSwipe]).
      */
     private fun showLargeIndicator() {
         if (!prefs.showLargeIndicator) return
         val overlay = overlayView ?: return
         val view = indicatorView ?: (LayoutInflater.from(this)
-            .inflate(R.layout.overlay_indicator, null) as TextView).also { indicatorView = it }
+            .inflate(R.layout.overlay_indicator, null) as TextView).also {
+                indicatorView = it
+                setupIndicatorSwipe(it) // set once — the view is cached and reused
+            }
         // Digit size follows the button size preset (S/M/L), like the value font.
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, indicatorTextSizeSp())
         view.text = getString(R.string.volume_percent, currentPercent())
@@ -847,8 +853,10 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
             fixedW,
             fixedH,
             type,
+            // Touchable while shown: swiping over the digits adjusts the
+            // volume (see setupIndicatorSwipe); touches outside the window
+            // still pass through to the app below.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
@@ -902,6 +910,67 @@ class OverlayService : Service(), AudioRouter.Listener, ComponentCallbacks2 {
         applyIndicatorPosition(lp, overlay)
         runCatching { windowManager.updateViewLayout(indicator, lp) }
     }
+
+    //region Indicator swipe
+
+    /**
+     * Swipe over the large digits adjusts the volume: the volume follows the
+     * finger along the layout axis (vertical layout — up/down, horizontal —
+     * left/right), one system step per [INDICATOR_SWIPE_STEP_DP] of movement.
+     * Swiping toward the «+» button (up in vertical, right in horizontal)
+     * raises the volume. Each step goes through [adjustVolume] — the same
+     * semantics as a button tap — which also restarts the hide timer.
+     */
+    private var swipeActive = false
+    private var swipeVertical = true
+    private var swipeStart = 0f
+    private var swipeStepPx = 1
+
+    private fun setupIndicatorSwipe(view: TextView) {
+        swipeStepPx = max(1, (INDICATOR_SWIPE_STEP_DP * resources.displayMetrics.density).roundToInt())
+        view.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    swipeActive = true
+                    swipeVertical = prefs.orientation == Prefs.ORIENTATION_VERTICAL
+                    swipeStart = if (swipeVertical) event.rawY else event.rawX
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (swipeActive) {
+                        consumeSwipeDistance(if (swipeVertical) event.rawY else event.rawX)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    swipeActive = false
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    /**
+     * Distance-consumption accumulation: each full step distance crossed
+     * fires one volume step and advances the virtual start, so the remainder
+     * carries over and reversing direction re-fires only after the distance
+     * is consumed back — no double-fire from jitter around the threshold.
+     */
+    private fun consumeSwipeDistance(pos: Float) {
+        var delta = pos - swipeStart
+        while (abs(delta) >= swipeStepPx) {
+            val sign = if (delta > 0) 1 else -1
+            // Toward «+» raises: up (negative dy) in vertical layout,
+            // right (positive dx) in horizontal layout.
+            val direction = if (swipeVertical) -sign else sign
+            adjustVolume(direction)
+            swipeStart += sign * swipeStepPx
+            delta -= sign * swipeStepPx
+        }
+    }
+
+    //endregion
 
     //endregion
 

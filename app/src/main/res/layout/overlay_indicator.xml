@@ -4,7 +4,8 @@
      preset and the window opacity is applied in code (same as the buttons);
      the text style mirrors the small value label. The window has a fixed
      size (widest readout, "100%", text centered) so the digits never move
-     while the volume changes. -->
+     while the volume changes. While shown the window is touchable: swiping
+     over the digits adjusts the volume (handled in OverlayService). -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/text_indicator"
     android:layout_width="wrap_content"
